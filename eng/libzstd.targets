@@ -1,0 +1,61 @@
+<Project>
+  <!--
+    Imports zstd for projects that P/Invoke [LibraryImport("libzstd")].
+    Import this file from the library that declares the P/Invokes and from each
+    executable/test project that loads that library. Native AOT link inputs are
+    process-level MSBuild items, so the publishing executable must import this
+    file; they do not reliably flow through ProjectReference transitivity.
+
+    Example:
+      <Import Project="..\..\eng\libzstd.targets" />
+  -->
+  <PropertyGroup>
+    <MauveZstdHostRuntimeIdentifier Condition="'$(MauveZstdHostRuntimeIdentifier)' == '' and ('$(RuntimeIdentifier)' == 'linux-x64' or '$(RuntimeIdentifier)' == 'linux-arm64')">$(RuntimeIdentifier)</MauveZstdHostRuntimeIdentifier>
+    <MauveZstdHostRuntimeIdentifier Condition="'$(MauveZstdHostRuntimeIdentifier)' == ''">$(NETCoreSdkRuntimeIdentifier)</MauveZstdHostRuntimeIdentifier>
+    <MauveZstdProject>$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', 'native', 'libzstd', 'libzstd.proj'))</MauveZstdProject>
+    <MauveZstdHostOutputDirectory>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', 'native', 'libzstd', 'bin', '$(Configuration)', '$(MauveZstdHostRuntimeIdentifier)'))</MauveZstdHostOutputDirectory>
+    <MauveZstdSharedLibrary>$(MauveZstdHostOutputDirectory)libzstd.so</MauveZstdSharedLibrary>
+    <MauveZstdStaticLibrary Condition="'$(MauveZstdStaticLibrary)' == '' and ('$(RuntimeIdentifier)' == 'linux-x64' or '$(RuntimeIdentifier)' == 'linux-arm64')">$(MauveZstdHostOutputDirectory)libzstd.a</MauveZstdStaticLibrary>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(PublishAot)' == 'true' and '$(RuntimeIdentifier)' != ''">
+    <DirectPInvoke Include="libzstd" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(PublishAot)' == 'true' and '$(RuntimeIdentifier)' != '' and '$(MauveZstdStaticLibrary)' != ''">
+    <NativeLibrary Include="$(MauveZstdStaticLibrary)" />
+  </ItemGroup>
+
+  <Target Name="BuildMauveZstdNativeHost"
+          BeforeTargets="CoreCompile"
+          Condition="$([MSBuild]::IsOSPlatform('Linux')) and '$(DesignTimeBuild)' != 'true'">
+    <MSBuild Projects="$(MauveZstdProject)"
+             Targets="Build"
+             Properties="Configuration=$(Configuration);NativeRuntimeIdentifier=$(MauveZstdHostRuntimeIdentifier)" />
+  </Target>
+
+  <Target Name="ValidateMauveZstdNativeAot"
+          BeforeTargets="PrepareForILLink"
+          Condition="$([MSBuild]::IsOSPlatform('Linux')) and '$(PublishAot)' == 'true' and '$(RuntimeIdentifier)' != '' and '$(DesignTimeBuild)' != 'true'">
+    <Error Condition="'$(RuntimeIdentifier)' != 'linux-x64' and '$(RuntimeIdentifier)' != 'linux-arm64' and '$(RuntimeIdentifier)' != 'linux-musl-x64' and '$(RuntimeIdentifier)' != 'linux-musl-arm64'"
+           Text="[MF-BUILD-0004] zstd Native AOT linking requires a supported Linux runtime identifier." />
+    <Error Condition="'$(MauveZstdStaticLibrary)' == '' or !Exists('$(MauveZstdStaticLibrary)')"
+           Text="[MF-BUILD-0002] The zstd static library is missing. For linux-musl-* publishes, pass MauveZstdStaticLibrary from the musl Docker build." />
+  </Target>
+
+  <Target Name="CopyMauveZstdSharedLibrary"
+          AfterTargets="Build"
+          Condition="$([MSBuild]::IsOSPlatform('Linux')) and '$(DesignTimeBuild)' != 'true' and '$(TargetDir)' != ''">
+    <Copy SourceFiles="$(MauveZstdSharedLibrary)"
+          DestinationFiles="$(TargetDir)libzstd.so"
+          SkipUnchangedFiles="true" />
+  </Target>
+
+  <Target Name="CleanMauveZstdNativeHost"
+          BeforeTargets="Clean"
+          Condition="$([MSBuild]::IsOSPlatform('Linux')) and '$(DesignTimeBuild)' != 'true'">
+    <MSBuild Projects="$(MauveZstdProject)"
+             Targets="Clean"
+             Properties="Configuration=$(Configuration);NativeRuntimeIdentifier=$(MauveZstdHostRuntimeIdentifier)" />
+  </Target>
+</Project>

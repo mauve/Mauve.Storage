@@ -1,0 +1,50 @@
+<Project DefaultTargets="Build">
+  <PropertyGroup>
+    <Configuration Condition="'$(Configuration)' == ''">Debug</Configuration>
+    <NativeRuntimeIdentifier Condition="'$(NativeRuntimeIdentifier)' == ''">$(NETCoreSdkRuntimeIdentifier)</NativeRuntimeIdentifier>
+    <NativeCompiler Condition="'$(NativeCompiler)' == ''">cc</NativeCompiler>
+    <RepositoryRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '..', '..'))</RepositoryRoot>
+    <NativeOutputDirectory>$(MSBuildProjectDirectory)/bin/$(Configuration)/$(NativeRuntimeIdentifier)</NativeOutputDirectory>
+    <NativeIntermediateDirectory>$(MSBuildProjectDirectory)/obj/$(Configuration)/$(NativeRuntimeIdentifier)</NativeIntermediateDirectory>
+    <LibzstdDirectory>$(NativeIntermediateDirectory)/libzstd</LibzstdDirectory>
+    <LibzstdStaticLibrary>$(NativeOutputDirectory)/libzstd.a</LibzstdStaticLibrary>
+    <LibzstdSharedLibrary>$(NativeOutputDirectory)/libzstd.so</LibzstdSharedLibrary>
+  </PropertyGroup>
+
+  <Target Name="ValidateNativeRuntimeIdentifier">
+    <Error Condition="'$(NativeRuntimeIdentifier)' != 'linux-x64' and '$(NativeRuntimeIdentifier)' != 'linux-arm64'"
+           Text="[MF-BUILD-0004] The native zstd build requires linux-x64 or linux-arm64." />
+  </Target>
+
+  <Target Name="BuildLibzstd"
+          Condition="$([MSBuild]::IsOSPlatform('Linux'))"
+          DependsOnTargets="ValidateNativeRuntimeIdentifier">
+    <Exec Command="&quot;$(RepositoryRoot)eng/fetch-libzstd.sh&quot;"
+          ConsoleToMsBuild="true"
+          StandardOutputImportance="Low"
+          StandardErrorImportance="High">
+      <Output TaskParameter="ConsoleOutput" PropertyName="LibzstdTarball" />
+    </Exec>
+    <Exec Command="bash -euo pipefail -c 'source &quot;$(RepositoryRoot)image/versions.env&quot; &amp;&amp; &quot;$(RepositoryRoot)eng/build-libzstd.sh&quot; --source &quot;$(LibzstdTarball)&quot; --sha256 &quot;%24ZSTD_SHA256&quot; --cc &quot;$(NativeCompiler)&quot; --output &quot;$(LibzstdDirectory)&quot;'"
+          ConsoleToMsBuild="true"
+          StandardOutputImportance="Low"
+          StandardErrorImportance="High" />
+  </Target>
+
+  <Target Name="Build"
+          Condition="$([MSBuild]::IsOSPlatform('Linux'))"
+          DependsOnTargets="BuildLibzstd"
+          Inputs="$(LibzstdDirectory)/lib/libzstd.a;$(LibzstdDirectory)/lib/libzstd.so"
+          Outputs="$(LibzstdStaticLibrary);$(LibzstdSharedLibrary)">
+    <MakeDir Directories="$(NativeOutputDirectory)" />
+    <Copy SourceFiles="$(LibzstdDirectory)/lib/libzstd.a;$(LibzstdDirectory)/lib/libzstd.so"
+          DestinationFolder="$(NativeOutputDirectory)"
+          SkipUnchangedFiles="true" />
+  </Target>
+
+  <Target Name="Clean">
+    <Delete Files="$(LibzstdStaticLibrary);$(LibzstdSharedLibrary)" />
+    <RemoveDir Directories="$(NativeOutputDirectory);$(NativeIntermediateDirectory)"
+               Condition="Exists('$(NativeOutputDirectory)') or Exists('$(NativeIntermediateDirectory)')" />
+  </Target>
+</Project>
