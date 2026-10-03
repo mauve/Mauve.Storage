@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <!--
+      FEAT-11-016: CA1707 only. FEAT-11-005 xUnit test method names are
+      underscore-separated sentences, so the rule is a guaranteed false positive.
+      Scoped to this test project and this single diagnostic; never production code.
+    -->
+    <NoWarn>$(NoWarn);CA1707</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="5.6.0" PrivateAssets="all" />
+    <AdditionalFiles Include="..\..\BannedSymbols.txt" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <!--
+    FEAT-21-001: Mauve.Storage test support is independent of every Mauve.Fleet
+    project so the package and its tests can be extracted together.
+  -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="Mauve.Storage.Tests" />
+  </ItemGroup>
+
+</Project>

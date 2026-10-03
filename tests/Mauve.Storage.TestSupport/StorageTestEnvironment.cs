@@ -1,0 +1,80 @@
+namespace Mauve.Storage.TestSupport;
+
+/// <summary>
+/// Environment lanes a storage test can require. A test whose lane is unavailable is reported as
+/// skipped with the reason, so a passing default run is visibly not evidence for that lane.
+/// </summary>
+[Flags]
+internal enum StorageTestLane
+{
+    /// <summary>Runs everywhere.</summary>
+    None = 0,
+
+    /// <summary>
+    /// uid 0 with <c>MAUVE_STORAGE_PRIVILEGED_TESTS=1</c>: loopback btrfs, ext4 (project quota), and XFS (reflink) images,
+    /// ownership, device nodes, and real mounts.
+    /// </summary>
+    Privileged = 1,
+
+    /// <summary>A non-root caller with <c>MAUVE_STORAGE_ROOTLESS_TESTS=1</c> and unprivileged user namespaces.</summary>
+    Rootless = 2,
+
+    /// <summary>A non-root caller (scenarios that only apply to rootless stores).</summary>
+    NonRoot = 4,
+}
+
+internal static class StorageTestEnvironment
+{
+    public const string PrivilegedVariable = "MAUVE_STORAGE_PRIVILEGED_TESTS";
+
+    public const string RootlessVariable = "MAUVE_STORAGE_ROOTLESS_TESTS";
+
+    public const string RootVariable = "MAUVE_STORAGE_TEST_ROOT";
+
+    private static readonly Lazy<bool> RunningAsRoot = new(ReadEffectiveUserIdIsRoot);
+
+    public static bool IsRoot => RunningAsRoot.Value;
+
+    /// <summary>The directory under which portable tests create stores (<c>MAUVE_STORAGE_TEST_ROOT</c> or the temp directory).</summary>
+    public static string TestRoot =>
+        Environment.GetEnvironmentVariable(RootVariable) is { Length: > 0 } root ? root : Path.GetTempPath();
+
+    public static bool IsAvailable(StorageTestLane lanes) => SkipReason(lanes) is null;
+
+    public static string? SkipReason(StorageTestLane lanes)
+    {
+        if (lanes.HasFlag(StorageTestLane.Privileged) && !(LaneRequested(PrivilegedVariable) && RunningAsRoot.Value))
+        {
+            return $"Privileged storage lane not enabled: set {PrivilegedVariable}=1 and run as uid 0.";
+        }
+
+        if (lanes.HasFlag(StorageTestLane.Rootless) && !(LaneRequested(RootlessVariable) && !RunningAsRoot.Value))
+        {
+            return $"Rootless storage lane not enabled: set {RootlessVariable}=1 and run as a non-root user.";
+        }
+
+        if (lanes.HasFlag(StorageTestLane.NonRoot) && RunningAsRoot.Value)
+        {
+            return "Requires a non-root caller; this scenario only applies to rootless stores.";
+        }
+
+        return null;
+    }
+
+    private static bool LaneRequested(string variable) =>
+        string.Equals(Environment.GetEnvironmentVariable(variable), "1", StringComparison.Ordinal);
+
+    private static bool ReadEffectiveUserIdIsRoot()
+    {
+        foreach (var line in File.ReadLines("/proc/self/status"))
+        {
+            if (line.StartsWith("Uid:", StringComparison.Ordinal))
+            {
+                var fields = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+                return fields.Length > 2 && fields[2] == "0";
+            }
+        }
+
+        return false;
+    }
+}

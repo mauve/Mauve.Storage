@@ -1,0 +1,385 @@
+namespace Mauve.Storage.Tests;
+
+/// <summary>Backend contract tests that run without privileges (reflink with copy fallback and rootless overlay trees).</summary>
+public sealed class SnapshotStoreTests
+{
+    internal static SnapshotWriterOptions WriterOptions => new()
+    {
+        Ownership = StorageTestEnvironment.IsRoot ? OwnershipMode.Preserve : OwnershipMode.Squash,
+    };
+
+    internal static FileMetadata Directory => new() { Mode = 0x1ED };
+
+    internal static FileMetadata File => new() { Mode = 0x1A4, ModifiedTime = DateTimeOffset.FromUnixTimeSeconds(1_700_000_000) };
+
+    [FeatureTheory("FEAT-21", "FEAT-21-005")]
+    [InlineData(StorageBackendKind.Reflink)]
+    [InlineData(StorageBackendKind.Overlay)]
+    public async Task Committed_children_report_their_changes_relative_to_the_parent(StorageBackendKind backend)
+    {
+        var test = await TestStore.CreateAsync(backend).ConfigureAwait(false);
+        await using var testScope = test.ConfigureAwait(false);
+        await AssertChildChangesAsync(test).ConfigureAwait(false);
+    }
+
+    /// <summary>The snapshot diff contract shared by every backend (the btrfs run is in the privileged lane).</summary>
+    internal static async Task AssertChildChangesAsync(TestStore test)
+    {
+        var parent = SnapshotKey.Create("test/parent");
+        var child = SnapshotKey.Create("test/child");
+
+        var active = await test.Store.Snapshots.PrepareAsync(SnapshotKey.Create("test/parent-build"), null, null, test.Lease).ConfigureAwait(false);
+        await using (active.ConfigureAwait(false))
+        {
+            using (var writer = active.OpenWriter(WriterOptions))
+            {
+                writer.CreateDirectory("etc", Directory);
+                await WriteAsync(writer, "etc/keep", "keep").ConfigureAwait(false);
+                await WriteAsync(writer, "etc/change", "before").ConfigureAwait(false);
+                await WriteAsync(writer, "etc/remove", "gone").ConfigureAwait(false);
+                writer.CreateDirectory("opaque", Directory);
+                await WriteAsync(writer, "opaque/hidden", "hidden").ConfigureAwait(false);
+                writer.Complete();
+            }
+
+            _ = await active.CommitAsync(parent).ConfigureAwait(false);
+        }
+
+        var childBuild = await test.Store.Snapshots.PrepareAsync(SnapshotKey.Create("test/child-build"), parent, null, test.Lease).ConfigureAwait(false);
+        await using (childBuild.ConfigureAwait(false))
+        {
+            using (var writer = childBuild.OpenWriter(WriterOptions))
+            {
+                await WriteAsync(writer, "etc/change", "after").ConfigureAwait(false);
+                writer.Whiteout("etc/remove");
+                writer.MarkOpaque("opaque");
+                await WriteAsync(writer, "opaque/new", "new").ConfigureAwait(false);
+                writer.CreateSymlink("link", "etc/keep", File);
+                writer.Complete();
+            }
+
+            var info = await childBuild.CommitAsync(child).ConfigureAwait(false);
+            Assert.Equal(SnapshotKind.Committed, info.Kind);
+            Assert.Equal(parent, info.Parent);
+        }
+
+        using var diff = await test.Store.Snapshots.OpenDiffAsync(child).ConfigureAwait(false);
+        var changes = diff.EnumerateChanges().ToList();
+        Assert.Contains(changes, change => change is { Kind: SnapshotChangeKind.Upsert, Path: "etc/change", Type: SnapshotEntryType.RegularFile });
+        Assert.Contains(changes, change => change is { Kind: SnapshotChangeKind.Delete, Path: "etc/remove" });
+        Assert.Contains(changes, change => change is { Kind: SnapshotChangeKind.Upsert, Path: "opaque/new" });
+        Assert.Contains(changes, change => change is { Kind: SnapshotChangeKind.Upsert, Path: "link", Type: SnapshotEntryType.Symlink, LinkTarget: "etc/keep" });
+        Assert.DoesNotContain(changes, change => change.Path == "etc/keep");
+        Assert.True(
+            changes.Any(change => change is { Kind: SnapshotChangeKind.Opaque, Path: "opaque" }) ||
+            changes.Any(change => change is { Kind: SnapshotChangeKind.Delete, Path: "opaque/hidden" }));
+        var changed = changes.Single(change => change.Path == "etc/change");
+        using var reader = new StreamReader(diff.OpenContent(changed));
+        Assert.Equal("after", await reader.ReadToEndAsync().ConfigureAwait(false));
+    }
+
+    [FeatureFact("FEAT-21", "FEAT-21-009")]
+    public async Task Reflink_children_contain_the_full_parent_tree()
+    {
+        var test = await TestStore.CreateAsync(StorageBackendKind.Reflink).ConfigureAwait(false);
+        await using var testScope = test.ConfigureAwait(false);
+        var parent = SnapshotKey.Create("base");
+        var active = await test.Store.Snapshots.PrepareAsync(SnapshotKey.Create("base-build"), null, null, test.Lease).ConfigureAwait(false);
+        await using (active.ConfigureAwait(false))
+        {
+            using (var writer = active.OpenWriter(WriterOptions))
+            {
+                await WriteAsync(writer, "file", "content").ConfigureAwait(false);
+                writer.Complete();
+            }
+
+            _ = await active.CommitAsync(parent).ConfigureAwait(false);
+        }
+
+        var container = await test.Store.Snapshots.PrepareAsync(SnapshotKey.Create("container"), parent, null, test.Lease).ConfigureAwait(false);
+        await using var containerScope = container.ConfigureAwait(false);
+        var plan = container.GetMountPlan();
+
+        Assert.Equal(MountPlanKind.Bind, plan.Kind);
+        Assert.False(plan.ReadOnly);
+        Assert.Equal("content", await System.IO.File.ReadAllTextAsync(Path.Combine(plan.Source, "file")).ConfigureAwait(false));
+        Assert.True(test.Store.Backend.Supports(StorageCapabilities.CopyFallback) || test.Store.Backend.Supports(StorageCapabilities.Reflink));
+    }
+
+    [FeatureFact("FEAT-21", "FEAT-21-007")]
+    public async Task Overlay_plans_stack_lower_layers_with_the_newest_first()
+    {
+        var test = await TestStore.CreateAsync(StorageBackendKind.Overlay).ConfigureAwait(false);
+        await using var testScope = test.ConfigureAwait(false);
+        SnapshotKey? parent = null;
+        for (var index = 0; index < 2; index++)
+        {
+            var key = SnapshotKey.Create("layer/" + index);
+            var active = await test.Store.Snapshots.PrepareAsync(SnapshotKey.Create("build/" + index), parent, null, test.Lease).ConfigureAwait(false);
+            await using var activeScope = active.ConfigureAwait(false);
+            using (var writer = active.OpenWriter(WriterOptions))
+            {
+                await WriteAsync(writer, "file" + index, "x").ConfigureAwait(false);
+                writer.Complete();
+            }
+
+            _ = await active.CommitAsync(key).ConfigureAwait(false);
+            parent = key;
+        }
+
+        var container = await test.Store.Snapshots.PrepareAsync(SnapshotKey.Create("container"), parent, null, test.Lease).ConfigureAwait(false);
+        await using var containerScope = container.ConfigureAwait(false);
+        var plan = container.GetMountPlan();
+        // Linux 6.8+ appends one lowerdir+ per layer; older kernels take a single colon-joined lowerdir.
+        var lowers = plan.Parameters.Where(parameter => parameter.Key == "lowerdir+").Select(parameter => parameter.Value!)
+            .Concat(plan.Parameters.Where(parameter => parameter.Key == "lowerdir").SelectMany(parameter => parameter.Value!.Split(':')))
+            .ToList();
+
+        Assert.Equal(MountPlanKind.FileSystem, plan.Kind);
+        Assert.Equal("overlay", plan.FileSystemType);
+        Assert.Equal(2, lowers.Count);
+        Assert.True(System.IO.File.Exists(Path.Combine(lowers[0], "file1")));
+        Assert.True(System.IO.File.Exists(Path.Combine(lowers[1], "file0")));
+        Assert.All(lowers, lower => Assert.StartsWith(Path.Combine(test.Directory, "store", "snapshots"), lower, StringComparison.Ordinal));
+        Assert.Contains(plan.Parameters, parameter => parameter.Key == "upperdir");
+        Assert.Contains(plan.Parameters, parameter => parameter.Key == "workdir");
+        Assert.Equal(!StorageTestEnvironment.IsRoot, plan.Parameters.Any(parameter => parameter.Key == "userxattr"));
+        Assert.True(plan.NoSetUid);
+        Assert.True(plan.NoDevices);
+
+        var view = await test.Store.Snapshots.ViewAsync(SnapshotKey.Create("view"), parent!.Value, test.Lease).ConfigureAwait(false);
+        await using var viewScope = view.ConfigureAwait(false);
+        var viewPlan = view.GetMountPlan();
+        Assert.True(viewPlan.ReadOnly);
+        Assert.DoesNotContain(viewPlan.Parameters, parameter => parameter.Key == "upperdir");
+    }
+
+    [FeatureTheory("FEAT-21", "FEAT-21-005")]
+    [InlineData(StorageBackendKind.Reflink)]
+    [InlineData(StorageBackendKind.Overlay)]
+    public async Task Disposing_an_uncommitted_snapshot_removes_it(StorageBackendKind backend)
+    {
+        var test = await TestStore.CreateAsync(backend).ConfigureAwait(false);
+        await using var testScope = test.ConfigureAwait(false);
+        var key = SnapshotKey.Create("scratch");
+        var active = await test.Store.Snapshots.PrepareAsync(key, null, null, test.Lease).ConfigureAwait(false);
+        await using (active.ConfigureAwait(false))
+        {
+            Assert.NotNull(await test.Store.Snapshots.StatAsync(key).ConfigureAwait(false));
+        }
+
+        Assert.Null(await test.Store.Snapshots.StatAsync(key).ConfigureAwait(false));
+    }
+
+    [FeatureFact("FEAT-21", "FEAT-21-005")]
+    public async Task Duplicate_keys_and_missing_parents_fail_with_stable_codes()
+    {
+        var test = await TestStore.CreateAsync().ConfigureAwait(false);
+        await using var testScope = test.ConfigureAwait(false);
+        var key = SnapshotKey.Create("one");
+        var active = await test.Store.Snapshots.PrepareAsync(key, null, null, test.Lease).ConfigureAwait(false);
+        await using var activeScope = active.ConfigureAwait(false);
+
+        var duplicate = await Assert.ThrowsAsync<StorageException>(async () =>
+            await test.Store.Snapshots.PrepareAsync(key, null, null, test.Lease).ConfigureAwait(false)).ConfigureAwait(false);
+        var missing = await Assert.ThrowsAsync<StorageException>(async () =>
+            await test.Store.Snapshots.PrepareAsync(SnapshotKey.Create("two"), SnapshotKey.Create("absent"), null, test.Lease).ConfigureAwait(false)).ConfigureAwait(false);
+        var activeParent = await Assert.ThrowsAsync<StorageException>(async () =>
+            await test.Store.Snapshots.PrepareAsync(SnapshotKey.Create("three"), key, null, test.Lease).ConfigureAwait(false)).ConfigureAwait(false);
+
+        Assert.Equal(StorageErrorCodes.AlreadyExists, duplicate.Code);
+        Assert.Equal(StorageErrorCodes.NotFound, missing.Code);
+        Assert.NotNull(activeParent.Code);
+    }
+
+    [FeatureFact("FEAT-21", "FEAT-21-014")]
+    public async Task Parents_with_children_cannot_be_removed()
+    {
+        var test = await TestStore.CreateAsync().ConfigureAwait(false);
+        await using var testScope = test.ConfigureAwait(false);
+        var parent = SnapshotKey.Create("parent");
+        var active = await test.Store.Snapshots.PrepareAsync(SnapshotKey.Create("parent-build"), null, null, test.Lease).ConfigureAwait(false);
+        await using (active.ConfigureAwait(false))
+        {
+            _ = await active.CommitAsync(parent).ConfigureAwait(false);
+        }
+
+        var child = await test.Store.Snapshots.PrepareAsync(SnapshotKey.Create("child"), parent, null, test.Lease).ConfigureAwait(false);
+        await using var childScope = child.ConfigureAwait(false);
+
+        var error = await Assert.ThrowsAsync<StorageException>(async () => await test.Store.Snapshots.RemoveAsync(parent).ConfigureAwait(false)).ConfigureAwait(false);
+
+        Assert.Equal(StorageErrorCodes.InUse, error.Code);
+    }
+
+    [FeatureFact("FEAT-21", "FEAT-21-014")]
+    public async Task Eviction_removes_unreferenced_committed_snapshots_only_after_leases_end()
+    {
+        var test = await TestStore.CreateAsync().ConfigureAwait(false);
+        await using var testScope = test.ConfigureAwait(false);
+        var kept = SnapshotKey.Create("kept");
+        var dropped = SnapshotKey.Create("dropped");
+        foreach (var key in new[] { kept, dropped })
+        {
+            var active = await test.Store.Snapshots.PrepareAsync(SnapshotKey.Create(key.Value + "-build"), null, null, test.Lease).ConfigureAwait(false);
+            await using var activeScope = active.ConfigureAwait(false);
+            using (var writer = active.OpenWriter(WriterOptions))
+            {
+                await WriteAsync(writer, "content", key.Value).ConfigureAwait(false);
+                writer.Complete();
+            }
+
+            _ = await active.CommitAsync(key).ConfigureAwait(false);
+        }
+
+        await test.Store.References.SetAsync(ReferenceName.Create("test/kept"), kept).ConfigureAwait(false);
+        var evictAll = new GcOptions { MinimumAge = TimeSpan.Zero, Eviction = new EvictionPolicy(0, 1) };
+        var whileLeased = await test.Store.CollectGarbageAsync(evictAll).ConfigureAwait(false);
+        await test.Lease.DisposeAsync().ConfigureAwait(false);
+        var withoutTargets = await test.Store.CollectGarbageAsync(new GcOptions { MinimumAge = TimeSpan.Zero }).ConfigureAwait(false);
+        var afterLease = await test.Store.CollectGarbageAsync(evictAll).ConfigureAwait(false);
+
+        Assert.Equal(0, whileLeased.RemovedSnapshots);
+        Assert.Equal(0, withoutTargets.RemovedSnapshots);
+        Assert.Equal(1, afterLease.RemovedSnapshots);
+        Assert.False(afterLease.TargetsMet);
+        Assert.NotNull(await test.Store.Snapshots.StatAsync(kept).ConfigureAwait(false));
+        Assert.Null(await test.Store.Snapshots.StatAsync(dropped).ConfigureAwait(false));
+    }
+
+    [FeatureFact("FEAT-21", "FEAT-21-003")]
+    public async Task A_store_reopens_with_its_recorded_backend_and_content()
+    {
+        var directory = TestStore.CreateDirectory();
+        try
+        {
+            var first = await TestStore.CreateAsync(directory, StorageBackendKind.Overlay).ConfigureAwait(false);
+            await using (first.ConfigureAwait(false))
+            {
+                var active = await first.Store.Snapshots.PrepareAsync(SnapshotKey.Create("build"), null, null, first.Lease).ConfigureAwait(false);
+                await using var activeScope = active.ConfigureAwait(false);
+                _ = await active.CommitAsync(SnapshotKey.Create("persisted")).ConfigureAwait(false);
+                await first.Store.References.SetAsync(ReferenceName.Create("keep"), SnapshotKey.Create("persisted")).ConfigureAwait(false);
+            }
+
+            var reopened = await StorageStore.OpenAsync(TestStore.Options(Path.Combine(directory, "store"), StorageBackendKind.Auto)).ConfigureAwait(false);
+            await using var reopenedScope = reopened.ConfigureAwait(false);
+            Assert.Equal(StorageBackendKind.Overlay, reopened.Backend.Kind);
+            Assert.NotNull(await reopened.Snapshots.StatAsync(SnapshotKey.Create("persisted")).ConfigureAwait(false));
+
+            var mismatch = await Assert.ThrowsAsync<StorageException>(async () =>
+                await StorageStore.OpenAsync(TestStore.Options(Path.Combine(directory, "store"), StorageBackendKind.Reflink)).ConfigureAwait(false)).ConfigureAwait(false);
+            Assert.Equal(StorageErrorCodes.StoreOpenFailed, mismatch.Code);
+        }
+        finally
+        {
+            TestStore.RemoveTree(directory);
+        }
+    }
+
+    [FeatureFact("FEAT-21", "FEAT-21-004")]
+    public async Task Reflink_fails_closed_without_clone_support_unless_copy_fallback_is_allowed()
+    {
+        var directory = TestStore.CreateDirectory("/dev/shm");
+        try
+        {
+            var options = TestStore.Options(Path.Combine(directory, "store"), StorageBackendKind.Reflink) with { AllowCopyFallback = false };
+
+            var error = await Assert.ThrowsAsync<StorageException>(async () => await StorageStore.OpenAsync(options).ConfigureAwait(false)).ConfigureAwait(false);
+
+            Assert.Equal(StorageErrorCodes.Unsupported, error.Code);
+        }
+        finally
+        {
+            TestStore.RemoveTree(directory);
+        }
+    }
+
+    [FeatureFact("FEAT-21", "FEAT-21-004", Requires = StorageTestLane.NonRoot)]
+    public async Task Root_identity_fails_closed_for_unprivileged_callers()
+    {
+        var directory = TestStore.CreateDirectory();
+        try
+        {
+            var options = TestStore.Options(Path.Combine(directory, "store"), StorageBackendKind.Reflink) with { Identity = StorageIdentity.Root };
+
+            var error = await Assert.ThrowsAsync<StorageException>(async () => await StorageStore.OpenAsync(options).ConfigureAwait(false)).ConfigureAwait(false);
+
+            Assert.Equal(StorageErrorCodes.Unsupported, error.Code);
+        }
+        finally
+        {
+            TestStore.RemoveTree(directory);
+        }
+    }
+
+    [FeatureFact("FEAT-21", "FEAT-21-015")]
+    public async Task Quota_requests_fail_closed_when_the_backend_cannot_enforce_them()
+    {
+        var test = await TestStore.CreateAsync().ConfigureAwait(false);
+        await using var testScope = test.ConfigureAwait(false);
+        Assert.False(test.Store.Backend.Supports(StorageCapabilities.Quota));
+
+        var error = await Assert.ThrowsAsync<StorageException>(async () =>
+            await test.Store.Snapshots.PrepareAsync(SnapshotKey.Create("quota"), null, new PrepareOptions { QuotaBytes = 1 << 20 }, test.Lease).ConfigureAwait(false)).ConfigureAwait(false);
+
+        Assert.Equal(StorageErrorCodes.QuotaUnavailable, error.Code);
+    }
+
+    [FeatureFact("FEAT-21", "FEAT-21-007")]
+    public async Task Overlay_chains_are_bounded_by_the_kernel_lower_layer_limit()
+    {
+        var test = await TestStore.CreateAsync(StorageBackendKind.Overlay).ConfigureAwait(false);
+        await using var testScope = test.ConfigureAwait(false);
+
+        var (deepest, top) = await BuildMaximumChainAsync(test).ConfigureAwait(false);
+        var error = await Assert.ThrowsAsync<StorageException>(async () =>
+            await test.Store.Snapshots.PrepareAsync(SnapshotKey.Create("too-deep"), top, null, test.Lease).ConfigureAwait(false)).ConfigureAwait(false);
+        Assert.Equal(StorageErrorCodes.ChainTooDeep, error.Code);
+
+        var container = await test.Store.Snapshots.PrepareAsync(SnapshotKey.Create("deepest"), deepest, null, test.Lease).ConfigureAwait(false);
+        await using var containerScope = container.ConfigureAwait(false);
+        var plan = container.GetMountPlan();
+        var appended = plan.Parameters.Where(parameter => parameter.Key == "lowerdir+").ToList();
+        var legacy = plan.Parameters.Where(parameter => parameter.Key == "lowerdir").ToList();
+        Assert.Equal(test.Store.Backend.MaximumChainDepth - 1, appended.Count + legacy.Sum(parameter => parameter.Value!.Split(':').Length));
+        Assert.All(appended.Concat(legacy), parameter => Assert.InRange(System.Text.Encoding.UTF8.GetByteCount(parameter.Value!), 1, 255));
+    }
+
+    /// <summary>
+    /// Commits the longest chain the backend accepts (<see cref="StorageBackendInfo.MaximumChainDepth"/> snapshots)
+    /// and returns the deepest snapshot a container may still use as its parent and the chain top.
+    /// </summary>
+    internal static async Task<(SnapshotKey Deepest, SnapshotKey Top)> BuildMaximumChainAsync(TestStore test)
+    {
+        var maximum = test.Store.Backend.MaximumChainDepth;
+        Assert.InRange(maximum, 2, 501);
+        SnapshotKey? parent = null;
+        for (var depth = 0; depth < maximum; depth++)
+        {
+            var key = SnapshotKey.Create("chain/" + depth);
+            var active = await test.Store.Snapshots.PrepareAsync(SnapshotKey.Create("chain-build/" + depth), parent, null, test.Lease).ConfigureAwait(false);
+            await using (active.ConfigureAwait(false))
+            {
+                if (depth is 0 || depth == maximum - 2)
+                {
+                    using var writer = active.OpenWriter(WriterOptions);
+                    await WriteAsync(writer, "layer" + depth, depth.ToString(System.Globalization.CultureInfo.InvariantCulture)).ConfigureAwait(false);
+                    writer.Complete();
+                }
+
+                _ = await active.CommitAsync(key).ConfigureAwait(false);
+            }
+
+            parent = key;
+        }
+
+        return (SnapshotKey.Create("chain/" + (maximum - 2)), parent!.Value);
+    }
+
+    internal static async Task WriteAsync(SnapshotWriter writer, string path, string content)
+    {
+        var bytes = System.Text.Encoding.UTF8.GetBytes(content);
+        await writer.WriteFileAsync(path, File, new MemoryStream(bytes), bytes.Length).ConfigureAwait(false);
+    }
+}

@@ -1,0 +1,16 @@
+{
+  "recordedOn": {
+    "date": "2026-10-03",
+    "kernel": "6.6.87.2-microsoft-standard-WSL2",
+    "architecture": "X64",
+    "runtime": ".NET 10",
+    "testRoot": "/tmp (tmpfs)",
+    "note": "Overlay-backend portable lane, 2000-entry layer. Allocation baselines are process-wide medians of 9 runs in a non-parallel collection; the 1.15x tolerance absorbs runtime noise. Latency medians use 3x to absorb host scheduling and filesystem noise but reject a regressed critical path."
+  },
+  "metrics": {
+    "unpackAllocatedBytesPerEntry": { "baseline": 3060, "tolerance": 1.15 },
+    "unpackMicrosecondsPerEntryMedian": { "baseline": 125, "tolerance": 3.0 },
+    "overlayPrepareMicrosecondsMedian": { "baseline": 160, "tolerance": 3.0 },
+    "exportAllocatedBytesPerEntry": { "baseline": 1555, "tolerance": 1.15 }
+  }
+}
