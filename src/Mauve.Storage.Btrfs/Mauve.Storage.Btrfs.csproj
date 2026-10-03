@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  FEAT-21-008: btrfs storage backend for Mauve.Storage. It must never
+  reference a Mauve.Fleet project or package (MF-GOV-0009).
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <AssemblyName>Mauve.Storage.Btrfs</AssemblyName>
+        <RootNamespace>Mauve.Storage.Btrfs</RootNamespace>
+        <TargetFramework>net10.0</TargetFramework>
+        <RuntimeIdentifiers>linux-x64;linux-arm64;linux-musl-x64;linux-musl-arm64</RuntimeIdentifiers>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <IsAotCompatible>true</IsAotCompatible>
+        <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    </PropertyGroup>
+    <ItemGroup>
+        <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers"
+                          Version="5.6.0"
+                          PrivateAssets="all" />
+        <AdditionalFiles Include="..\..\BannedSymbols.txt" />
+    </ItemGroup>
+    <ItemGroup>
+        <ProjectReference Include="..\Mauve.Storage\Mauve.Storage.csproj" />
+    </ItemGroup>
+    <ItemGroup>
+        <InternalsVisibleTo Include="Mauve.Storage.Tests" />
+    </ItemGroup>
+</Project>
