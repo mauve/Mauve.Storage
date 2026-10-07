@@ -32,8 +32,15 @@ internal static class StorageTestEnvironment
     public const string RootVariable = "MAUVE_STORAGE_TEST_ROOT";
 
     private static readonly Lazy<bool> RunningAsRoot = new(ReadEffectiveUserIdIsRoot);
+    private static readonly Lazy<bool> InitialRootIdentity = new(
+        () => IsRoot && HasInitialUserNamespaceMapping(File.ReadAllText("/proc/self/uid_map")));
 
     public static bool IsRoot => RunningAsRoot.Value;
+
+    public static bool UseRootStorageIdentity => InitialRootIdentity.Value;
+
+    internal static bool HasInitialUserNamespaceMapping(string uidMap) =>
+        uidMap.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries) is ["0", "0", "4294967295"];
 
     /// <summary>The directory under which portable tests create stores (<c>MAUVE_STORAGE_TEST_ROOT</c> or the temp directory).</summary>
     public static string TestRoot =>

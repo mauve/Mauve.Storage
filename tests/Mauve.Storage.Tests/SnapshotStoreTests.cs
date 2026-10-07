@@ -5,7 +5,7 @@ public sealed class SnapshotStoreTests
 {
     internal static SnapshotWriterOptions WriterOptions => new()
     {
-        Ownership = StorageTestEnvironment.IsRoot ? OwnershipMode.Preserve : OwnershipMode.Squash,
+        Ownership = StorageTestEnvironment.UseRootStorageIdentity ? OwnershipMode.Preserve : OwnershipMode.Squash,
     };
 
     internal static FileMetadata Directory => new() { Mode = 0x1ED };
@@ -143,7 +143,7 @@ public sealed class SnapshotStoreTests
         Assert.All(lowers, lower => Assert.StartsWith(Path.Combine(test.Directory, "store", "snapshots"), lower, StringComparison.Ordinal));
         Assert.Contains(plan.Parameters, parameter => parameter.Key == "upperdir");
         Assert.Contains(plan.Parameters, parameter => parameter.Key == "workdir");
-        Assert.Equal(!StorageTestEnvironment.IsRoot, plan.Parameters.Any(parameter => parameter.Key == "userxattr"));
+        Assert.Equal(!StorageTestEnvironment.UseRootStorageIdentity, plan.Parameters.Any(parameter => parameter.Key == "userxattr"));
         Assert.True(plan.NoSetUid);
         Assert.True(plan.NoDevices);
 

@@ -23,7 +23,7 @@ internal sealed class TestStore : IAsyncDisposable
 
     public Lease Lease { get; }
 
-    public static StorageIdentity CurrentIdentity => StorageTestEnvironment.IsRoot ? StorageIdentity.Root : StorageIdentity.Rootless;
+    public static StorageIdentity CurrentIdentity => StorageTestEnvironment.UseRootStorageIdentity ? StorageIdentity.Root : StorageIdentity.Rootless;
 
     public static IReadOnlyList<StorageBackendFactory> AllFactories { get; } =
         [BtrfsBackend.Factory, ReflinkBackend.Factory, OverlayBackend.Factory];

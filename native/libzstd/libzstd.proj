@@ -4,8 +4,8 @@
     <NativeRuntimeIdentifier Condition="'$(NativeRuntimeIdentifier)' == ''">$(NETCoreSdkRuntimeIdentifier)</NativeRuntimeIdentifier>
     <NativeCompiler Condition="'$(NativeCompiler)' == ''">cc</NativeCompiler>
     <RepositoryRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '..', '..'))</RepositoryRoot>
-    <NativeOutputDirectory>$(MSBuildProjectDirectory)/bin/$(Configuration)/$(NativeRuntimeIdentifier)</NativeOutputDirectory>
-    <NativeIntermediateDirectory>$(MSBuildProjectDirectory)/obj/$(Configuration)/$(NativeRuntimeIdentifier)</NativeIntermediateDirectory>
+    <NativeOutputDirectory Condition="'$(NativeOutputDirectory)' == ''">$(MSBuildProjectDirectory)/bin/$(Configuration)/$(NativeRuntimeIdentifier)</NativeOutputDirectory>
+    <NativeIntermediateDirectory Condition="'$(NativeIntermediateDirectory)' == ''">$(MSBuildProjectDirectory)/obj/$(Configuration)/$(NativeRuntimeIdentifier)</NativeIntermediateDirectory>
     <LibzstdDirectory>$(NativeIntermediateDirectory)/libzstd</LibzstdDirectory>
     <LibzstdStaticLibrary>$(NativeOutputDirectory)/libzstd.a</LibzstdStaticLibrary>
     <LibzstdSharedLibrary>$(NativeOutputDirectory)/libzstd.so</LibzstdSharedLibrary>
@@ -19,7 +19,8 @@
   <Target Name="BuildLibzstd"
           Condition="$([MSBuild]::IsOSPlatform('Linux'))"
           DependsOnTargets="ValidateNativeRuntimeIdentifier">
-    <Exec Command="&quot;$(RepositoryRoot)eng/fetch-libzstd.sh&quot;"
+    <Exec Condition="'$(LibzstdTarball)' == ''"
+          Command="&quot;$(RepositoryRoot)eng/fetch-libzstd.sh&quot;"
           ConsoleToMsBuild="true"
           StandardOutputImportance="Low"
           StandardErrorImportance="High">

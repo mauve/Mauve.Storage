@@ -10,11 +10,12 @@
       <Import Project="..\..\eng\libzstd.targets" />
   -->
   <PropertyGroup>
+    <MauveZstdBuildNativeHost Condition="'$(MauveZstdBuildNativeHost)' == ''">true</MauveZstdBuildNativeHost>
     <MauveZstdHostRuntimeIdentifier Condition="'$(MauveZstdHostRuntimeIdentifier)' == '' and ('$(RuntimeIdentifier)' == 'linux-x64' or '$(RuntimeIdentifier)' == 'linux-arm64')">$(RuntimeIdentifier)</MauveZstdHostRuntimeIdentifier>
     <MauveZstdHostRuntimeIdentifier Condition="'$(MauveZstdHostRuntimeIdentifier)' == ''">$(NETCoreSdkRuntimeIdentifier)</MauveZstdHostRuntimeIdentifier>
     <MauveZstdProject>$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', 'native', 'libzstd', 'libzstd.proj'))</MauveZstdProject>
     <MauveZstdHostOutputDirectory>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', 'native', 'libzstd', 'bin', '$(Configuration)', '$(MauveZstdHostRuntimeIdentifier)'))</MauveZstdHostOutputDirectory>
-    <MauveZstdSharedLibrary>$(MauveZstdHostOutputDirectory)libzstd.so</MauveZstdSharedLibrary>
+    <MauveZstdSharedLibrary Condition="'$(MauveZstdSharedLibrary)' == ''">$(MauveZstdHostOutputDirectory)libzstd.so</MauveZstdSharedLibrary>
     <MauveZstdStaticLibrary Condition="'$(MauveZstdStaticLibrary)' == '' and ('$(RuntimeIdentifier)' == 'linux-x64' or '$(RuntimeIdentifier)' == 'linux-arm64')">$(MauveZstdHostOutputDirectory)libzstd.a</MauveZstdStaticLibrary>
   </PropertyGroup>
 
@@ -28,7 +29,7 @@
 
   <Target Name="BuildMauveZstdNativeHost"
           BeforeTargets="CoreCompile"
-          Condition="$([MSBuild]::IsOSPlatform('Linux')) and '$(DesignTimeBuild)' != 'true'">
+          Condition="'$(MauveZstdBuildNativeHost)' == 'true' and '$(DesignTimeBuild)' != 'true'">
     <MSBuild Projects="$(MauveZstdProject)"
              Targets="Build"
              Properties="Configuration=$(Configuration);NativeRuntimeIdentifier=$(MauveZstdHostRuntimeIdentifier)" />
@@ -53,7 +54,7 @@
 
   <Target Name="CleanMauveZstdNativeHost"
           BeforeTargets="Clean"
-          Condition="$([MSBuild]::IsOSPlatform('Linux')) and '$(DesignTimeBuild)' != 'true'">
+          Condition="'$(MauveZstdBuildNativeHost)' == 'true' and '$(DesignTimeBuild)' != 'true'">
     <MSBuild Projects="$(MauveZstdProject)"
              Targets="Clean"
              Properties="Configuration=$(Configuration);NativeRuntimeIdentifier=$(MauveZstdHostRuntimeIdentifier)" />

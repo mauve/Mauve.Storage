@@ -42,8 +42,8 @@
 
   <PropertyGroup>
     <SandboxLauncherArchitecture>$(NETCoreSdkRuntimeIdentifier)</SandboxLauncherArchitecture>
-    <SandboxLauncherPath>$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', '..', 'native', 'mauve-sandbox-launcher', 'bin', '$(Configuration)', '$(SandboxLauncherArchitecture)', 'mauve-sandbox-launcher'))</SandboxLauncherPath>
-    <StoragePerformanceOutputDirectory>$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', '..', 'artifacts', 'perf'))</StoragePerformanceOutputDirectory>
+    <SandboxLauncherPath Condition="'$(SandboxLauncherPath)' == ''">$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', '..', 'native', 'mauve-sandbox-launcher', 'bin', '$(Configuration)', '$(SandboxLauncherArchitecture)', 'mauve-sandbox-launcher'))</SandboxLauncherPath>
+    <StoragePerformanceOutputDirectory Condition="'$(StoragePerformanceOutputDirectory)' == ''">$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', '..', 'artifacts', 'perf'))</StoragePerformanceOutputDirectory>
   </PropertyGroup>
 
   <ItemGroup>
@@ -60,7 +60,7 @@
   <!-- FEAT-21-016: the rootless lane applies mount plans with the real sandbox launcher. -->
   <Target Name="BuildLocalSandboxLauncher"
           BeforeTargets="CoreCompile"
-          Condition="$([MSBuild]::IsOSPlatform('Linux')) and '$(DesignTimeBuild)' != 'true'">
+          Condition="'$(MauveSandboxBuildLauncher)' != 'false' and '$(DesignTimeBuild)' != 'true'">
     <MSBuild Projects="$(MSBuildThisFileDirectory)..\..\native\mauve-sandbox-launcher\mauve-sandbox-launcher.proj"
              Targets="Build"
              Properties="Configuration=$(Configuration);NativeRuntimeIdentifier=$(SandboxLauncherArchitecture)" />

@@ -5,7 +5,7 @@ namespace Mauve.Storage.Tests;
 
 public sealed class OciLayerStoreTests
 {
-    internal static OciUnpackPolicy PortablePolicy => StorageTestEnvironment.IsRoot ? OciUnpackPolicy.FullOci : OciUnpackPolicy.FullOciRootless;
+    internal static OciUnpackPolicy PortablePolicy => StorageTestEnvironment.UseRootStorageIdentity ? OciUnpackPolicy.FullOci : OciUnpackPolicy.FullOciRootless;
 
     internal static OciUnpackPolicy PortableStrict => OciUnpackPolicy.Strict;
 
