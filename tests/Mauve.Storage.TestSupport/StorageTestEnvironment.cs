@@ -1,3 +1,6 @@
+using System.Diagnostics;
+using System.Reflection;
+
 namespace Mauve.Storage.TestSupport;
 
 /// <summary>
@@ -21,6 +24,9 @@ internal enum StorageTestLane
 
     /// <summary>A non-root caller (scenarios that only apply to rootless stores).</summary>
     NonRoot = 4,
+
+    /// <summary>An optimized (Release) build; performance baselines are pinned for optimized code only.</summary>
+    OptimizedBuild = 8,
 }
 
 internal static class StorageTestEnvironment
@@ -32,6 +38,10 @@ internal static class StorageTestEnvironment
     public const string RootVariable = "MAUVE_STORAGE_TEST_ROOT";
 
     private static readonly Lazy<bool> RunningAsRoot = new(ReadEffectiveUserIdIsRoot);
+
+    // This assembly is built with the same configuration as the measured storage assemblies.
+    private static readonly Lazy<bool> OptimizedBuild = new(
+        () => typeof(StorageTestEnvironment).Assembly.GetCustomAttribute<DebuggableAttribute>() is not { IsJITOptimizerDisabled: true });
     private static readonly Lazy<bool> InitialRootIdentity = new(
         () => IsRoot && HasInitialUserNamespaceMapping(File.ReadAllText("/proc/self/uid_map")));
 
@@ -63,6 +73,11 @@ internal static class StorageTestEnvironment
         if (lanes.HasFlag(StorageTestLane.NonRoot) && RunningAsRoot.Value)
         {
             return "Requires a non-root caller; this scenario only applies to rootless stores.";
+        }
+
+        if (lanes.HasFlag(StorageTestLane.OptimizedBuild) && !OptimizedBuild.Value)
+        {
+            return "Run in Release: performance baselines are pinned for optimized builds (dotnet test -c Release).";
         }
 
         return null;

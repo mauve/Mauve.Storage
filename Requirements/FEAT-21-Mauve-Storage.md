@@ -393,7 +393,10 @@ namespaces. Gated tests declare their lane with
 `FeatureFact(..., Requires = StorageTestLane.X)`; when a lane's requirement is
 not met, xUnit reports the test as **skipped**, so a skipped lane is never
 counted as a pass. `PerformanceTests` record unpack, clone, and commit
-evidence (FEAT-21-020, under the FEAT-11-011 performance gate). Mauve.Fleet
+evidence (FEAT-21-020, under the FEAT-11-011 performance gate); they require
+`StorageTestLane.OptimizedBuild` and are skipped in non-optimized (Debug)
+builds, whose allocations do not represent the pinned Release baselines.
+Mauve.Fleet
 integration (pull, strict unpack, `verify-oci`, generation mounts, and legacy
 migration) is covered by `tests/Mauve.Fleet.Tests` and
 `tests/Mauve.Fleet.Appliance.Tests`; appliance QEMU and Azure
