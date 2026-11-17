@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Mauve.Storage.Oci;
+using Mauve.Storage.Trees;
 
 namespace Mauve.Storage.Tests;
 
@@ -12,6 +13,23 @@ public sealed class PrivilegedStorageTests
 {
     private const long ImageBytes = 512L * 1024 * 1024; // mkfs.xfs requires more than 300 MB; the image is sparse.
     private const long QuotaBytes = 1024 * 1024;
+
+    [FeatureFact("FEAT-21", "FEAT-21-021", Requires = StorageTestLane.Privileged)]
+    public void Contained_reader_rejects_crossing_a_mount()
+    {
+        using var fileSystem = LoopbackFileSystem.Create("ext4", ["mkfs.ext4", "-q"], "");
+        var file = Path.Combine(fileSystem.MountPoint, "file");
+        File.WriteAllText(file, "inside mount");
+        using var root = Fs.OpenRootDirectory(fileSystem.Directory);
+
+        Assert.Equal(StorageErrorCodes.IoFailed,
+            Assert.Throws<StorageException>(() => ContainedTreeReader.Stat(root, "mnt")).Code);
+        Assert.Equal(StorageErrorCodes.IoFailed,
+            Assert.Throws<StorageException>(() => ContainedTreeReader.ReadFile(root, "mnt/file", 100)).Code);
+        Assert.Equal(StorageErrorCodes.IoFailed,
+            Assert.Throws<StorageException>(() => ContainedTreeReader.List(root, "mnt", 100)).Code);
+        Assert.Equal("inside mount", File.ReadAllText(file));
+    }
 
     [FeatureFact("FEAT-21", "FEAT-21-008", Requires = StorageTestLane.Privileged)]
     public async Task Btrfs_commits_are_read_only_subvolumes_and_quotas_are_enforced()
@@ -66,6 +84,28 @@ public sealed class PrivilegedStorageTests
 
         var usage = await container.GetUsageAsync().ConfigureAwait(false);
         Assert.Equal(QuotaBytes, usage.QuotaBytes);
+    }
+
+    [FeatureFact("FEAT-21", "FEAT-21-023", Requires = StorageTestLane.Privileged)]
+    public async Task Overlay_reader_agrees_with_a_real_mounted_image_on_visible_entries()
+    {
+        using var fileSystem = LoopbackFileSystem.Create("ext4", ["mkfs.ext4", "-q"], "");
+        var test = await TestStore.CreateAsync(fileSystem.MountPoint, StorageBackendKind.Overlay).ConfigureAwait(false);
+        await using var testScope = test.ConfigureAwait(false);
+        var image = await UnpackTwoLayersAsync(test).ConfigureAwait(false);
+        var view = await test.Store.Snapshots.ViewAsync(SnapshotKey.Create("reader-view"), image.SnapshotKey, test.Lease).ConfigureAwait(false);
+        await using var viewScope = view.ConfigureAwait(false);
+        var target = Directory.CreateDirectory(Path.Combine(fileSystem.Directory, "reader-rootfs")).FullName;
+        var mounted = await view.MountAsync(target).ConfigureAwait(false);
+        await using var mountedScope = mounted.ConfigureAwait(false);
+        var reader = await test.Store.Snapshots.OpenReaderAsync(image.SnapshotKey).ConfigureAwait(false);
+        await using var readerScope = reader.ConfigureAwait(false);
+
+        Assert.Equal("top", await File.ReadAllTextAsync(Path.Combine(target, "etc", "a")).ConfigureAwait(false));
+        Assert.Equal("top"u8.ToArray(), reader.ReadFile("etc/a", 3));
+        Assert.False(File.Exists(Path.Combine(target, "etc", "b")));
+        Assert.Null(reader.Stat("etc/b"));
+        Assert.Collection(reader.List("etc", 1), name => Assert.Equal("a", name));
     }
 
     [FeatureFact("FEAT-21", "FEAT-21-009", Requires = StorageTestLane.Privileged)]

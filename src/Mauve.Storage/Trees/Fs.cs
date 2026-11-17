@@ -82,6 +82,30 @@ internal static unsafe class Fs
         return fd < 0 ? throw LastError("open", absolutePath, StorageErrorCodes.StoreOpenFailed) : new Fd(fd);
     }
 
+    public static Fd OpenRootDirectory(SafeFileHandle directory)
+    {
+        ArgumentNullException.ThrowIfNull(directory);
+        var acquired = false;
+        try
+        {
+            directory.DangerousAddRef(ref acquired);
+            var fd = LibC.OpenAt((int)directory.DangerousGetHandle(), ".",
+                LibC.OReadOnly | LibC.ODirectory | LibC.ONoFollow | LibC.OCloexec, 0);
+            return fd < 0 ? throw LastError("open", "directory descriptor", StorageErrorCodes.StoreOpenFailed) : new Fd(fd);
+        }
+        catch (ObjectDisposedException exception)
+        {
+            throw new StorageException(StorageErrorCodes.StoreOpenFailed, "the store directory descriptor is closed", 0, exception);
+        }
+        finally
+        {
+            if (acquired)
+            {
+                directory.DangerousRelease();
+            }
+        }
+    }
+
     /// <summary>Opens <paramref name="path"/> beneath <paramref name="root"/> without following any symbolic link.</summary>
     public static Fd Open(Fd root, string path, int flags, uint mode = 0) =>
         TryOpen(root, path, flags, mode, out var errno) ?? throw Error("open", path, errno);
@@ -347,8 +371,9 @@ internal static unsafe class Fs
     }
 
     /// <summary>Lists directory entry names (excluding <c>.</c> and <c>..</c>) with their <c>d_type</c>.</summary>
-    public static List<(string Name, byte Type)> ReadDirectory(Fd directory)
+    public static List<(string Name, byte Type)> ReadDirectory(Fd directory, int maximumEntries = int.MaxValue)
     {
+        ArgumentOutOfRangeException.ThrowIfNegative(maximumEntries);
         using var listing = Open(directory, string.Empty, LibC.OReadOnly | LibC.ODirectory);
         var entries = new List<(string, byte)>();
         var buffer = (byte*)NativeMemory.Alloc(32768);
@@ -381,6 +406,11 @@ internal static unsafe class Fs
 
                     if (!(name.Length == 1 && name[0] == '.') && !(name.Length == 2 && name[0] == '.' && name[1] == '.'))
                     {
+                        if (entries.Count == maximumEntries)
+                        {
+                            throw new StorageException(StorageErrorCodes.LimitExceeded, "Directory enumeration exceeded its entry limit.");
+                        }
+
                         entries.Add((Encoding.UTF8.GetString(name), type));
                     }
 
@@ -419,13 +449,22 @@ internal static unsafe class Fs
         Fsync(directory);
     }
 
-    public static bool TryReadSmallFile(Fd directory, string name, out string content)
+    public static bool TryReadSmallFile(Fd directory, string name, out string content, bool noFollow = false)
     {
         content = string.Empty;
-        using var file = TryOpen(directory, name, LibC.OReadOnly, 0, out var errno);
+        using var file = TryOpen(directory, name, LibC.OReadOnly | (noFollow ? LibC.ONoFollow | LibC.ONonBlock : 0), 0, out var errno);
         if (file is null)
         {
             return errno == LibC.Enoent ? false : throw Error("open", name, errno);
+        }
+
+        if (noFollow)
+        {
+            var stat = Fstat(file);
+            if (!stat.IsRegular || stat.Size > 4096)
+            {
+                throw new StorageException(StorageErrorCodes.IoFailed, $"metadata file '{name}' is not a bounded regular file");
+            }
         }
 
         var buffer = new byte[4096];

@@ -3,6 +3,7 @@ using Mauve.Storage.Interop;
 using Mauve.Storage.Trees;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Win32.SafeHandles;
 
 namespace Mauve.Storage;
 
@@ -30,13 +31,14 @@ public sealed class StorageStore : IAsyncDisposable
     private readonly Fd _root;
     private int _disposed;
 
-    private StorageStore(Fd root, string rootPath, StorageStoreOptions options, StorageBackend backend, ILogger logger)
+    private StorageStore(Fd root, string rootPath, StorageStoreOptions options, StorageBackend backend, ILogger logger, bool pinnedRoot)
     {
         _root = root;
         BackendImplementation = backend;
         RootPath = rootPath;
         Options = options;
         Logger = logger;
+        IsPinnedRoot = pinnedRoot;
         Layout = new StoreLayout(root);
         Backend = new StorageBackendInfo(backend.Kind, backend.Format, backend.Capabilities, backend.MaximumChainDepth);
         Blobs = new BlobStore(this);
@@ -44,7 +46,7 @@ public sealed class StorageStore : IAsyncDisposable
         References = new ReferenceStore(this);
     }
 
-    /// <summary>The canonical absolute store root.</summary>
+    /// <summary>The canonical root path; for a descriptor-rooted store this is a label, not a filesystem capability.</summary>
     public string RootPath { get; }
 
     /// <summary>The options the store was opened with.</summary>
@@ -70,6 +72,8 @@ public sealed class StorageStore : IAsyncDisposable
 
     internal bool IsRootless => Options.Identity == StorageIdentity.Rootless;
 
+    internal bool IsPinnedRoot { get; }
+
     /// <summary>
     /// Opens (creating if needed) the store at <see cref="StorageStoreOptions.Root"/>, selects and probes the
     /// backend, and removes abandoned temporary entries when no other process is using the store.
@@ -77,29 +81,39 @@ public sealed class StorageStore : IAsyncDisposable
     /// <exception cref="StorageException">The root, lock, or backend record is unusable (<c>MS-STORAGE-0001</c>), or the backend is unsupported (<c>MS-STORAGE-0002</c>).</exception>
     public static ValueTask<StorageStore> OpenAsync(StorageStoreOptions options, ILoggerFactory? loggerFactory = null, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(options);
-        ArgumentException.ThrowIfNullOrEmpty(options.Root);
-        ArgumentNullException.ThrowIfNull(options.BackendFactories);
-        if (!Path.IsPathFullyQualified(options.Root))
-        {
-            throw new ArgumentException("The store root must be an absolute path.", nameof(options));
-        }
-
-        if (options.BackendFactories.Count == 0)
-        {
-            throw new ArgumentException("At least one backend factory is required.", nameof(options));
-        }
-
-        if (options.LockTimeout <= TimeSpan.Zero)
-        {
-            throw new ArgumentOutOfRangeException(nameof(options), "LockTimeout must be positive.");
-        }
-
+        ValidateOptions(options);
         cancellationToken.ThrowIfCancellationRequested();
         var logger = (loggerFactory?.CreateLogger("Mauve.Storage")) ?? NullLogger.Instance;
         try
         {
             return new ValueTask<StorageStore>(Open(options, logger, cancellationToken));
+        }
+        catch (StorageException exception)
+        {
+            StorageLog.StoreOpenFailed(logger, options.Root, exception.Message);
+            throw;
+        }
+    }
+
+    /// <summary>Opens a store from a caller-owned directory handle without resolving <see cref="StorageStoreOptions.Root"/>.</summary>
+    /// <remarks>
+    /// The store retains an independent handle. The options root is a label only;
+    /// pathname mount plans are unavailable. The caller must trust and protect the
+    /// store contents and procfs for the lifetime of the store.
+    /// </remarks>
+    public static ValueTask<StorageStore> OpenPinnedAsync(
+        SafeFileHandle directory, StorageStoreOptions options, ILoggerFactory? loggerFactory = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(directory);
+        ValidateOptions(options);
+        cancellationToken.ThrowIfCancellationRequested();
+        var logger = (loggerFactory?.CreateLogger("Mauve.Storage")) ?? NullLogger.Instance;
+        try
+        {
+            ValidateIdentity(options);
+            var rootPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(options.Root));
+            return new ValueTask<StorageStore>(OpenRoot(Fs.OpenRootDirectory(directory), rootPath, options, logger, true, cancellationToken));
         }
         catch (StorageException exception)
         {
@@ -128,6 +142,20 @@ public sealed class StorageStore : IAsyncDisposable
         return ValueTask.FromResult(new GarbageCollector(this, options).Run(cancellationToken));
     }
 
+    /// <summary>
+    /// Removes at most one least-recently-used eligible committed snapshot without evicting blobs.
+    /// The caller can query actual free space before deciding whether to call again.
+    /// </summary>
+    /// <remarks>
+    /// The store contents must be trusted and protected from uncoordinated modification.
+    /// An error after the committed name is unlinked can leave an orphan for later recovery.
+    /// </remarks>
+    public ValueTask<SnapshotKey?> EvictOldestSnapshotAsync(CancellationToken cancellationToken = default)
+    {
+        using var guard = EnterExclusive(cancellationToken);
+        return ValueTask.FromResult(new SnapshotEviction(this).Evict(cancellationToken));
+    }
+
     /// <summary>Returns store space usage.</summary>
     public ValueTask<StoreUsage> GetUsageAsync(CancellationToken cancellationToken = default)
     {
@@ -145,14 +173,30 @@ public sealed class StorageStore : IAsyncDisposable
     /// <inheritdoc />
     public ValueTask DisposeAsync()
     {
+        DisposeCore();
+        return ValueTask.CompletedTask;
+    }
+
+    private void DisposeCore()
+    {
         if (Interlocked.Exchange(ref _disposed, 1) == 0)
         {
-            BackendImplementation.Dispose();
-            Layout.Dispose();
-            _root.Dispose();
+            try
+            {
+                BackendImplementation.Dispose();
+            }
+            finally
+            {
+                try
+                {
+                    Layout.Dispose();
+                }
+                finally
+                {
+                    _root.Dispose();
+                }
+            }
         }
-
-        return ValueTask.CompletedTask;
     }
 
     internal StoreLock EnterShared(CancellationToken cancellationToken) => StoreLock.Acquire(this, _root, LibC.LockShared, cancellationToken);
@@ -161,24 +205,62 @@ public sealed class StorageStore : IAsyncDisposable
 
     internal void ThrowIfDisposed() => ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
 
+    internal void ThrowIfPathPlanUnavailable()
+    {
+        if (IsPinnedRoot)
+        {
+            throw new StorageException(StorageErrorCodes.Unsupported, "pathname mount plans are unavailable for descriptor-rooted stores");
+        }
+    }
+
     internal string DataPath(string id) => string.Concat(RootPath, "/snapshots/", id, "/", StorageBackend.DataName);
 
     internal string WorkPath(string id) => string.Concat(RootPath, "/snapshots/", id, "/", StorageBackend.WorkName);
 
     private static StorageStore Open(StorageStoreOptions options, ILogger logger, CancellationToken cancellationToken)
     {
-        if (options.Identity == StorageIdentity.Root && LibC.GetEffectiveUserId() != 0)
-        {
-            throw new StorageException(StorageErrorCodes.Unsupported, "StorageIdentity.Root requires an effective UID of 0; use StorageIdentity.Rootless");
-        }
-
+        ValidateIdentity(options);
         var rootPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(options.Root));
         if (LibC.MkdirAt(LibC.AtFdCwd, rootPath, 0x1C0) != 0 && System.Runtime.InteropServices.Marshal.GetLastPInvokeError() != LibC.Eexist)
         {
             throw Fs.LastError("mkdir", rootPath, StorageErrorCodes.StoreOpenFailed);
         }
 
-        var root = Fs.OpenRootDirectory(rootPath);
+        return OpenRoot(Fs.OpenRootDirectory(rootPath), rootPath, options, logger, false, cancellationToken);
+    }
+
+    private static void ValidateOptions(StorageStoreOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentException.ThrowIfNullOrEmpty(options.Root);
+        ArgumentNullException.ThrowIfNull(options.BackendFactories);
+        if (!Path.IsPathFullyQualified(options.Root))
+        {
+            throw new ArgumentException("The store root must be an absolute path.", nameof(options));
+        }
+
+        if (options.BackendFactories.Count == 0)
+        {
+            throw new ArgumentException("At least one backend factory is required.", nameof(options));
+        }
+
+        if (options.LockTimeout <= TimeSpan.Zero)
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), "LockTimeout must be positive.");
+        }
+    }
+
+    private static void ValidateIdentity(StorageStoreOptions options)
+    {
+        if (options.Identity == StorageIdentity.Root && LibC.GetEffectiveUserId() != 0)
+        {
+            throw new StorageException(StorageErrorCodes.Unsupported, "StorageIdentity.Root requires an effective UID of 0; use StorageIdentity.Rootless");
+        }
+    }
+
+    private static StorageStore OpenRoot(
+        Fd root, string rootPath, StorageStoreOptions options, ILogger logger, bool pinnedRoot, CancellationToken cancellationToken)
+    {
         try
         {
             var stat = Fs.Fstat(root);
@@ -207,9 +289,18 @@ public sealed class StorageStore : IAsyncDisposable
             var recorded = ReadBackendRecord(root);
             var (factory, probe) = SelectBackend(context, recorded);
             var backend = factory.Open(context, probe);
-            var store = new StorageStore(root, rootPath, options, backend, logger);
-            store.Initialize(recorded is null, cancellationToken);
-            return store;
+            var store = new StorageStore(root, rootPath, options, backend, logger, pinnedRoot);
+            try
+            {
+                store.Initialize(recorded is null, cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
+                return store;
+            }
+            catch
+            {
+                store.DisposeCore();
+                throw;
+            }
         }
         catch
         {

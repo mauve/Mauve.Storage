@@ -37,7 +37,7 @@ public static class StorageErrorCodes
     /// <summary>Layer content was rejected by the unpack policy or path containment rules.</summary>
     public const string LayerRejected = "MS-STORAGE-0007";
 
-    /// <summary>Layer content exceeded a configured size, entry, or path limit.</summary>
+    /// <summary>Layer content or storage inventory exceeded a configured size, entry, or path limit.</summary>
     public const string LimitExceeded = "MS-STORAGE-0008";
 
     /// <summary>A quota was requested but the store filesystem cannot enforce it.</summary>
@@ -79,7 +79,7 @@ public static class StorageErrorCodes
         new("MS-STORAGE-0005", "Error", "FEAT-21-005", "A snapshot key or reference name already exists.", "Choose a unique key, or remove the existing entry when it is no longer used."),
         new("MS-STORAGE-0006", "Error", "FEAT-21-014", "A snapshot or blob is still a parent, referenced, leased, or mounted, so it was not removed.", "Remove dependent snapshots, references, leases, and mounts first."),
         new("MS-STORAGE-0007", "Error", "FEAT-21-011", "Layer content was rejected by the unpack policy or by path containment rules.", "Inspect the reported entry; use a compliant image or an explicitly reviewed unpack policy."),
-        new("MS-STORAGE-0008", "Error", "FEAT-21-011", "Layer content exceeded a configured compressed size, expanded size, file size, entry count, or path length limit.", "Use a smaller image or raise the limit after review."),
+        new("MS-STORAGE-0008", "Error", "FEAT-21-011", "Layer content or storage inventory exceeded a configured size, entry count, or path length limit.", "Use a smaller image or reduce the store inventory; raise configurable limits only after review."),
         new("MS-STORAGE-0009", "Error", "FEAT-21-015", "A quota was requested but the store filesystem cannot enforce it (missing project quota or qgroup support, or rootless mode).", "Format the filesystem with project quota support, enable btrfs quotas, run as root, or remove the quota request."),
         new("MS-STORAGE-0010", "Error", "FEAT-21-003", "A storage filesystem operation failed; the detail includes the operation and errno.", "Inspect the errno and free space, fix the host condition, and retry."),
         new("MS-STORAGE-0011", "Information", "FEAT-21-014", "Garbage collection completed and reports reclaimed blobs, snapshots, and bytes.", "No action required."),

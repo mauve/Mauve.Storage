@@ -19,7 +19,7 @@ closed.
 
 Mauve.Fleet adoption is **IMPLEMENTED** for pull, strict unpack, and
 generation roots: Fleet keeps an overlay store at `<ImageRoot>/store`, keeps a
-`fleet/image/<digest>` reference per unpacked image, and mounts each generation
+`fleet/image-v2/<digest>` reference per unpacked image, and mounts each generation
 root through the root-only `MountedRootFs` (ADR-0020 decision 5). Fleet does
 not yet run garbage collection or use per-container quotas, so unpacked images
 accumulate; that integration is **PLANNED**.
@@ -129,7 +129,8 @@ immutable under a new key. Remove MUST fail while a snapshot has children,
 references, or a lease.
 
 **Acceptance:** tests cover each transition, duplicate keys, invalid keys, and
-removal of a parent, which fails with an `MS-STORAGE` code.
+removal of a parent, which fails with an `MS-STORAGE` code. Parent resolution
+and installation of the child's parent link are serialized with removal.
 
 **Security:** callers cannot address storage paths through keys, and a shared
 layer cannot be removed while another container uses it.
@@ -199,8 +200,20 @@ symbolic links, timestamps, and allow-listed extended attributes.
 devices and FIFOs, and reject extended attributes. Both MUST apply OCI
 whiteout and opaque semantics.
 
+Chain reuse MUST require a durable provenance digest covering the unpack
+policy and limits, diff-ID verification setting, ordered parent provenance,
+and each layer's compressed descriptor and expected diff ID. It MUST NOT
+reuse legacy snapshots without provenance or snapshots created under another
+policy or descriptor sequence. Because chain keys remain keyed by OCI chain
+ID, an incompatible existing key fails closed rather than replacing that
+snapshot; operators must remove it only after releasing its references and
+leases or use a fresh store. A container committed without verified unpack
+provenance MUST NOT be reused as though it had that provenance.
+
 **Acceptance:** tests unpack crafted layers under both policies and compare
 the resulting trees, including whiteouts, opaque directories, and hard links.
+Cache regression tests cover policy and limit changes, forged diff IDs and
+legacy snapshots without provenance.
 
 **Security:** the caller decides how much image-controlled privilege reaches
 the filesystem; Mauve.Fleet uses `Strict`.
@@ -226,6 +239,8 @@ media types) and treat eStargz and SOCI layers as plain gzip or zstd. When a
 diff ID is supplied and `VerifyDiffId` is set, the uncompressed digest MUST
 match before the snapshot is committed. zstd MUST use the pinned, statically
 linked libzstd with a bounded window.
+Reuse MUST NOT treat a different compressed descriptor as proof of the supplied
+diff ID.
 
 **Acceptance:** tests unpack each compression and reject a diff ID mismatch,
 an unknown media type, and an oversized zstd window.
@@ -258,6 +273,9 @@ and blobs in least-recently-used order until `EvictionPolicy` targets are met.
 
 **Acceptance:** tests cover reachability through parents, leases held by a
 second process, crash release, LRU order, and size and free-space targets.
+Acquiring protection or publishing a reference for an existing snapshot is
+serialized with explicit removal; cancellation while waiting cannot add
+protection or publish the reference.
 
 **Security:** collection never removes content reachable from a reference or
 a live lease.
@@ -338,6 +356,248 @@ allocation and throughput evidence against
 
 **Security:** bounded buffers prevent memory exhaustion from crafted layers.
 
+### FEAT-21-021 - Contained single-tree read primitives
+
+The internal single-tree reader MUST resolve normalized relative paths beneath
+a pinned root descriptor, anchor symbolic links inside that root, reject magic
+links and mount crossings, and return final symbolic-link metadata without
+following it. File reads MUST pin a regular file before opening it for content,
+enforce a caller-supplied limit no greater than 16 MiB, and reject changed or
+unverifiable file identity and metadata. Directory enumeration MUST return
+sorted valid UTF-8 names, enforce a caller-supplied limit no greater than
+100,000 entries, and reject changed or unverifiable directory metadata.
+This primitive alone does not provide overlay merging or an immutable snapshot
+lifetime.
+
+**Acceptance:** portable tests exercise contained and escaping symbolic links,
+loops, malformed paths, FIFOs, file-size limits, mutation and replacement after
+the entry is pinned, and bounded, sorted directory enumeration and mutation.
+The privileged Linux lane exercises an ext4 mount crossing. Full-tree snapshot
+integration is covered separately by FEAT-21-022.
+
+**Security:** opening a tree entry cannot escape the pinned root, open a
+special file for content, or return an oversized or unverifiable read.
+
+### FEAT-21-022 - Leased full-tree snapshot reader
+
+The store MUST provide a bounded reader for an existing committed snapshot
+only when its backend represents a complete tree and reports enforced
+immutability. The reader MUST hold its own lease, use the contained tree
+primitives, serialize reads with disposal, and release the lease on disposal or
+failed opening. Active, absent and advisory-immutability snapshots MUST fail
+closed. The caller MUST keep the store open for the reader lifetime. Delta-tree
+semantics are specified separately by FEAT-21-023; Build integration remains
+separate work.
+
+**Acceptance:** portable tests cover inherited and deleted content, symlink
+containment, bounds, missing paths, independent lease lifetime, disposal,
+unsupported backend and cancellation without leaked leases.
+
+**Security:** uncommitted or mutable trees cannot be presented as immutable
+snapshots; paths cannot escape to host data and removal cannot invalidate a
+leased reader.
+
+### FEAT-21-023 - Leased overlay snapshot reader
+
+The committed snapshot reader MUST support enforced-immutability delta-tree
+backends by resolving every path against the merged chain. It MUST honor
+whiteouts, opaque directories and non-directory masks; resolve absolute and
+relative links within the merged root with at most 40 traversals; and enumerate
+only visible names in ordinal order. Layer lookups and directory enumeration
+MUST share a 100,000-operation bound per call. Unsupported opaque attribute
+values and unverifiable directory metadata MUST fail closed. It MUST retain the
+same independent lease and bounded read rules as FEAT-21-022.
+
+**Acceptance:** portable storage contracts exercise inherited and overridden
+entries, whiteouts, opacity, masks, cross-layer links, loops, containment,
+listing bounds, unsupported opaque values, lease lifetime and removal.
+An isolated privileged Linux test cross-checks changed and whiteouted entries
+against a real overlay mount.
+
+**Security:** a lower hidden entry or host path cannot become visible through a
+merged lookup; opaque metadata is read from a pinned verified directory rather
+than by an uncontained path.
+
+### FEAT-21-024 - Descriptor-pinned active snapshot mount plans
+
+An active snapshot MAY open a disposable mount plan that pins its directories
+relative to the opened store. A full-tree plan pins its data directory.
+An overlay plan with at least one ancestor pins the ordered `lowerdir+`,
+upper and work directories and uses descriptor-valued sandbox filesystem
+parameters. The plan MUST preserve mount restrictions, reject unsupported,
+incomplete or inconsistent parameters and reject plans requiring more than
+60 directory descriptors. Legacy pathname-only `lowerdir` plans fail closed.
+Disposal closes the plan's descriptors and subsequent plan use fails. The
+caller MUST keep the active snapshot, its lease and the store alive until
+the sandbox has finished and MUST prevent concurrent writes by other owners.
+
+**Acceptance:** Storage component tests cover full-tree options and disposal,
+overlay plan construction, malformed or unsupported options, missing inputs
+and descriptor bounds. The Build Privileged CLI lane runs a two-lower-layer
+overlay sandbox after replacing the store pathname and checks staged workspace
+restrictions, build content and command-failure atomicity.
+
+**Security:** A replaced store pathname cannot redirect these pinned mount
+inputs. This does not freeze underlying contents, validate store ownership,
+protect other pathname-based storage operations or authorize production Local.
+Filesystem descriptor mounting requires the launcher privilege and kernel
+support; unsupported use fails instead of falling back to pathnames.
+
+### FEAT-21-025 - Descriptor-rooted store opening
+
+The store MAY be opened from a caller-owned directory descriptor. It MUST
+open and retain its own directory descriptor before initializing the store
+and apply the existing owner, permission, filesystem and backend checks to
+that directory. The supplied path in the options is a diagnostic and mount-plan
+label only, not authority to open or initialize storage. Closing the caller's
+descriptor MUST NOT close the store. A non-directory or unusable descriptor
+MUST fail with `MS-STORAGE-0001` before modifying the named path.
+
+For a descriptor-rooted store, pathname-only snapshot mount plans and
+convenience mounts MUST fail with `MS-STORAGE-0002`. A pinned active snapshot
+plan MAY be used to configure descriptor-valued sandbox mounts, but MUST NOT
+expose its internal pathname plan; accessing that property throws an
+`InvalidOperationException`. The caller MUST establish and maintain
+ownership, trust and lifetime of store contents and a trusted procfs, and
+prevent concurrent untrusted same-user mutation. Checkout authorization,
+production Local admission and immutable-content verification remain outside
+this requirement.
+
+The pinned plan MUST expose its mount restrictions without exposing pathname
+inputs, so a caller can validate its security policy before mounting. Reading
+the restrictions after disposal MUST fail.
+
+**Acceptance:** component tests replace the option pathname before opening,
+close the caller handle, ingest and verify a blob through the retained store,
+and verify that pathname-based mount plans fail while pinned sandbox mounting
+remains available. Tests verify writable and read-only restrictions and reject
+reading them after disposal. A non-directory descriptor fails without
+modifying the named directory.
+
+**Security:** A replaced option pathname cannot redirect store initialization
+or descriptor-rooted operations. Invalid handles cannot fall back to opening a
+path. This contract does not freeze store contents, validate checkout markers,
+or protect callers that use pathname operations independently.
+
+### FEAT-21-026 - No-link streamed full-tree file reads
+
+A leased reader for a complete-tree snapshot MAY copy a regular file to a
+caller-owned stream without following any source symlinks or crossing mounts.
+The reader MUST pin the source before opening it for content, verify that the
+descriptor directory is procfs, and compare the file identity and metadata
+before and after the copy. The caller-supplied byte bound MUST be between
+zero and 32 GiB; the copy MUST use a bounded buffer and check cancellation
+between synchronous reads and writes. Delta-tree snapshots MUST reject this
+operation with `MS-STORAGE-0002`. While a copy is in progress, concurrent or
+reentrant reader operations and disposal MUST fail rather than invalidate the
+lease or deadlock on the destination stream. The destination remains open.
+
+**Acceptance:** Storage component tests cover regular-file output, files
+larger than the existing 16 MiB buffered-read limit, missing paths, invalid
+bounds, symlink leaves and parents, FIFOs, replacement and mutation, rejected
+non-procfs descriptor directories, cancellation before and during a copy,
+independent lease lifetime, reentrant and concurrent calls, and rejection of
+delta trees.
+
+**Security:** A source link, special file or mount crossing cannot redirect
+the copy or cause it to open a blocking special file. Failure, cancellation,
+or a destination error may leave partial data in the caller's stream; the
+caller MUST stage and discard it and MUST NOT publish it. A synchronous
+destination write cannot be interrupted while blocked. This operation does not
+authenticate store contents against concurrent same-user mutation and does not
+implement directory export, staging, publication or production Local wiring.
+
+### FEAT-21-027 - No-link full-tree metadata and directory listing
+
+A leased reader for a complete-tree snapshot MAY inspect final-entry metadata
+or list a directory without following any source symlinks or crossing mounts.
+Final symlink metadata is returned without following the link. Directory
+listing MUST pin and verify the directory, reopen it through a verified procfs
+descriptor directory, return sorted valid names and enforce the existing
+100,000-entry maximum. It MUST reject changed or unverifiable metadata.
+Delta-tree snapshots MUST reject both operations with `MS-STORAGE-0002`.
+
+**Acceptance:** Storage component tests cover regular and missing entries,
+final symlinks, intermediate and directory symlinks, listing order and bounds,
+directory mutation, a non-procfs descriptor directory and delta-tree rejection.
+
+**Security:** A source symlink or mount crossing cannot redirect traversal
+outside the snapshot. Listing establishes a bounded observation, not an
+immutable tree or authorization to trust later reads under concurrent
+untrusted mutation. Recursive export and destination publication remain
+separate work.
+
+### FEAT-21-028 - No-link merged snapshot file access
+
+A leased reader MAY inspect final-entry metadata and stream a regular file
+from the visible merged snapshot without following symbolic links in parent
+components or crossing mounts. Final symlink metadata is returned without
+following it, but a symlink or special file MUST NOT be copied. Overlay
+whiteouts, opaque directories and non-directory masks MUST hide lower entries.
+The reader MUST bound lookup work, check the selected file metadata again
+before copying, and apply the bounds, procfs verification, lease lifetime,
+cancellation and non-reentrancy rules of FEAT-21-026. The existing full-tree
+methods retain their documented delta-tree rejection.
+
+**Acceptance:** Storage component tests exercise inherited and overridden
+files, whiteouts, opaque directories, final and intermediate links, bounds,
+cancellation, lease and disposal behavior, reentrancy, and replacement after
+layer selection without writing replacement bytes.
+
+**Security:** A hidden lower entry or source symlink cannot be copied as a
+visible file. A changed selected file fails before copying. The caller must
+discard partial output on failure and protect the store from concurrent
+untrusted same-user mutation; the operation does not authorize cache hits or
+destination publication.
+
+### FEAT-21-029 - No-link merged snapshot directory listing
+
+A leased reader MAY list immediate names from a merged snapshot directory
+without following any symbolic link or crossing mounts. It MUST return
+ordinally sorted visible names, honor overlay whiteouts, opaque directories
+and masks, enforce the caller's entry bound and the existing lookup-work
+bound, and apply FEAT-21-027's pinned directory and procfs checks.
+The existing full-tree listing method MUST continue to reject delta trees.
+
+**Acceptance:** Storage component tests list inherited and upper entries,
+exclude whiteouts and opaque-hidden entries, reject final and intermediate
+links and missing paths, enforce the entry limit, and verify lease and disposal
+behavior and the existing delta-tree rejection.
+
+**Security:** A link or mount cannot redirect listing outside the snapshot.
+Listing is a bounded observation, not a guarantee against concurrent untrusted
+store mutation or an authorization to publish exports.
+
+### FEAT-21-030 - Single-victim snapshot-only LRU eviction
+
+The store MAY remove at most one least-recently-used eligible committed
+snapshot under its exclusive store lock. A candidate MUST NOT be a parent,
+referenced or protected by a live lease. Blob content MUST NOT be removed.
+The operation MUST reject missing or malformed candidate last-use metadata,
+invalid snapshot names, parent metadata or references before deletion. It
+MUST propagate backend deletion errors rather than report success. The
+returned key identifies the removed snapshot; null means none is eligible.
+Ties are resolved by ordinal snapshot key.
+The inventory scan MUST count at most 100,000 directory entries across
+snapshot names, snapshot directories, references, lease directories and their
+entries. Exceeding that limit fails with `MS-STORAGE-0008` before deletion.
+
+The caller MUST prevent uncoordinated store mutation and MAY query actual
+filesystem free space after each successful deletion. This operation does not
+implement a free-space target, hysteresis, btrfs deletion synchronization or
+Build's production Local policy. A failure after the committed name is unlinked
+can leave an orphan for later recovery.
+
+**Acceptance:** portable storage tests exercise LRU order, parent, reference
+and lease protection, blob preservation, missing last-use metadata, malformed
+references, inventory limits including live leases, and cancellation without
+deletion. Backend failure injection, cross-process races and btrfs space
+reclamation remain validation gaps.
+
+**Security:** A live, referenced or parent snapshot is not selected. Unknown
+candidate last-use metadata is not treated as oldest; malformed inventory fails
+closed. The caller must trust store contents and exclude uncoordinated mutation.
+
 ## Metrics Impact
 
 **Instruments:** meter `Mauve.Storage`:
@@ -355,6 +615,8 @@ untagged.
 **Emission points:** `BlobStore` records bytes on publication;
 `OciLayerStore` records one unpack outcome per layer and the duration of each
 unpacked layer; `StorageStore.CollectGarbageAsync` records reclaimed bytes.
+The single-victim snapshot-only operation does not estimate reclaimed bytes
+and does not emit a reclamation metric.
 
 **Continuous state:** none; no observable gauges are registered.
 
@@ -401,6 +663,16 @@ integration (pull, strict unpack, `verify-oci`, generation mounts, and legacy
 migration) is covered by `tests/Mauve.Fleet.Tests` and
 `tests/Mauve.Fleet.Appliance.Tests`; appliance QEMU and Azure
 lanes are environment-gated and are not evidence unless they ran.
+`ContainedTreeReaderTests` exercise the internal single-tree primitives of
+FEAT-21-021; `SnapshotReaderTests` exercise the full-tree reader of
+FEAT-21-022 and FEAT-21-023. `ContainedTreeReaderTests` and
+`SnapshotReaderTests` cover the bounded no-link copy of FEAT-21-026.
+They also cover the no-link inspection of FEAT-21-027.
+`SnapshotReaderTests` cover merged no-link listing under FEAT-21-029.
+`PinnedSnapshotMountPlanTests` exercise
+FEAT-21-024 plan validation and ownership; the separate Mauve.Build Privileged
+CLI tests exercise real overlay sandbox mounts. Component contracts alone are
+not Mauve.Build E2E evidence.
 
 ## Diagrams
 

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO.Compression;
+using System.Text.Json;
 
 namespace Mauve.Storage.Oci;
 
@@ -52,6 +53,14 @@ public sealed class OciLayerStore
         ArgumentNullException.ThrowIfNull(lease);
         options ??= OciUnpackOptions.Default;
         ArgumentNullException.ThrowIfNull(options.Policy);
+        ArgumentNullException.ThrowIfNull(options.Policy.AllowedExtendedAttributes);
+        options = options with
+        {
+            Policy = options.Policy with
+            {
+                AllowedExtendedAttributes = Array.AsReadOnly(options.Policy.AllowedExtendedAttributes.ToArray())
+            }
+        };
         options.Policy.Validate();
         switch (options.Materialization)
         {
@@ -81,11 +90,14 @@ public sealed class OciLayerStore
 
         var results = new List<UnpackedLayer>(layers.Count);
         ChainId? parent = null;
+        string? parentProvenance = null;
         foreach (var layer in layers)
         {
-            var result = await UnpackLayerAsync(layer, parent, options, lease, cancellationToken).ConfigureAwait(false);
+            var provenance = CalculateProvenance(parentProvenance, layer, options);
+            var result = await UnpackLayerAsync(layer, parent, provenance, options, lease, cancellationToken).ConfigureAwait(false);
             results.Add(result);
             parent = result.ChainId;
+            parentProvenance = provenance;
         }
 
         return new UnpackedImage(results[^1].ChainId, results);
@@ -139,7 +151,7 @@ public sealed class OciLayerStore
 
         var chain = ChainId.Next(parent, diffId);
         var descriptor = new OciLayerDescriptor(OciMediaTypes.ForCompression(options.Compression), blob.Digest, blob.Size) { DiffId = diffId };
-        var reused = !await TryCommitAsync(container, chain, lease, cancellationToken).ConfigureAwait(false);
+        var reused = !await TryCommitAsync(container, chain, null, lease, cancellationToken).ConfigureAwait(false);
         return new OciCommitResult(descriptor, diffId, chain, reused);
     }
 
@@ -277,12 +289,13 @@ public sealed class OciLayerStore
         return separator < 0 ? ".wh." + path : string.Concat(path.AsSpan(0, separator + 1), ".wh.", path.AsSpan(separator + 1));
     }
 
-    private async ValueTask<UnpackedLayer> UnpackLayerAsync(OciLayerDescriptor layer, ChainId? parent, OciUnpackOptions options, Lease lease, CancellationToken cancellationToken)
+    private async ValueTask<UnpackedLayer> UnpackLayerAsync(OciLayerDescriptor layer, ChainId? parent, string provenance, OciUnpackOptions options, Lease lease, CancellationToken cancellationToken)
     {
         if (layer.DiffId is { } known)
         {
             var knownChain = ChainId.Next(parent, known);
-            if (await Store.Snapshots.TryProtectAsync(knownChain.SnapshotKey, lease, cancellationToken).ConfigureAwait(false))
+            if (await Store.Snapshots.TryProtectAsync(knownChain.SnapshotKey, lease, cancellationToken).ConfigureAwait(false) &&
+                Store.Snapshots.ReadOciUnpackProvenance(knownChain.SnapshotKey, cancellationToken) == provenance)
             {
                 StorageMetrics.RecordLayerUnpack("reused", TimeSpan.Zero);
                 return new UnpackedLayer(layer, known, knownChain, Reused: true);
@@ -292,7 +305,7 @@ public sealed class OciLayerStore
         var started = Stopwatch.GetTimestamp();
         try
         {
-            var result = await UnpackNewAsync(layer, parent, options, lease, started, cancellationToken).ConfigureAwait(false);
+            var result = await UnpackNewAsync(layer, parent, provenance, options, lease, started, cancellationToken).ConfigureAwait(false);
             StorageMetrics.RecordLayerUnpack(result.Reused ? "reused" : "unpacked", Stopwatch.GetElapsedTime(started));
             return result;
         }
@@ -303,7 +316,7 @@ public sealed class OciLayerStore
         }
     }
 
-    private async ValueTask<UnpackedLayer> UnpackNewAsync(OciLayerDescriptor layer, ChainId? parent, OciUnpackOptions options, Lease lease, long started, CancellationToken cancellationToken)
+    private async ValueTask<UnpackedLayer> UnpackNewAsync(OciLayerDescriptor layer, ChainId? parent, string provenance, OciUnpackOptions options, Lease lease, long started, CancellationToken cancellationToken)
     {
         var limits = options.Policy.Limits;
         if (layer.Size > limits.MaximumCompressedBytes)
@@ -319,7 +332,8 @@ public sealed class OciLayerStore
         }
 
         var temporaryKey = SnapshotKey.Create("oci/unpack/" + Guid.NewGuid().ToString("N"));
-        var active = await Store.Snapshots.PrepareAsync(temporaryKey, parent?.SnapshotKey, null, lease, cancellationToken).ConfigureAwait(false);
+        var prepareOptions = new PrepareOptions { OciUnpackProvenance = provenance };
+        var active = await Store.Snapshots.PrepareAsync(temporaryKey, parent?.SnapshotKey, prepareOptions, lease, cancellationToken).ConfigureAwait(false);
         await using (active.ConfigureAwait(false))
         {
             var (diffId, entries, bytes) = await ApplyAsync(active, layer, options.Policy, cancellationToken).ConfigureAwait(false);
@@ -329,7 +343,7 @@ public sealed class OciLayerStore
             }
 
             var chain = ChainId.Next(parent, diffId);
-            var unpacked = await TryCommitAsync(active, chain, lease, cancellationToken).ConfigureAwait(false);
+            var unpacked = await TryCommitAsync(active, chain, provenance, lease, cancellationToken).ConfigureAwait(false);
             if (unpacked)
             {
                 var digest = layer.Digest.ToString();
@@ -343,7 +357,7 @@ public sealed class OciLayerStore
 
     /// <summary>Commits <paramref name="active"/> as <paramref name="chain"/>, or removes it when the chain exists.</summary>
     /// <returns><see langword="true"/> when <paramref name="active"/> was committed.</returns>
-    private async ValueTask<bool> TryCommitAsync(ActiveSnapshot active, ChainId chain, Lease lease, CancellationToken cancellationToken)
+    private async ValueTask<bool> TryCommitAsync(ActiveSnapshot active, ChainId chain, string? provenance, Lease lease, CancellationToken cancellationToken)
     {
         if (!await Store.Snapshots.TryProtectAsync(chain.SnapshotKey, lease, cancellationToken).ConfigureAwait(false))
         {
@@ -362,8 +376,68 @@ public sealed class OciLayerStore
             }
         }
 
+        if (provenance is null || Store.Snapshots.ReadOciUnpackProvenance(chain.SnapshotKey, cancellationToken) != provenance)
+        {
+            throw new StorageException(StorageErrorCodes.AlreadyExists,
+                $"chain '{chain}' exists without matching OCI unpack provenance");
+        }
+
         await active.DisposeAsync().ConfigureAwait(false);
         return false;
+    }
+
+    private static string CalculateProvenance(string? parent, OciLayerDescriptor layer, OciUnpackOptions options)
+    {
+        var policy = options.Policy;
+        using var output = new HashingWriteStream(Stream.Null);
+        using (var json = new Utf8JsonWriter(output))
+        {
+            json.WriteStartArray();
+            json.WriteStringValue("mauve-oci-unpack-v1");
+            json.WriteStringValue(parent);
+            json.WriteStringValue(layer.MediaType);
+            json.WriteStringValue(layer.Digest.ToString());
+            json.WriteNumberValue(layer.Size);
+            json.WriteStringValue(layer.DiffId?.ToString());
+            json.WriteBooleanValue(options.VerifyDiffId);
+            json.WriteNumberValue((int)policy.Ownership);
+            if (policy.IdShift is { } shift)
+            {
+                json.WriteNumberValue(shift.HostBase);
+                json.WriteNumberValue(shift.Count);
+            }
+            else
+            {
+                json.WriteNullValue();
+                json.WriteNullValue();
+            }
+
+            json.WriteNumberValue(policy.ModeMask);
+            json.WriteBooleanValue(policy.ForceOwnerAccess);
+            json.WriteBooleanValue(policy.AllowDeviceNodes);
+            json.WriteBooleanValue(policy.AllowFifos);
+            json.WriteStartArray();
+            foreach (var attribute in policy.AllowedExtendedAttributes)
+            {
+                json.WriteStringValue(attribute);
+            }
+
+            json.WriteEndArray();
+            json.WriteBooleanValue(policy.DropDisallowedExtendedAttributes);
+            json.WriteBooleanValue(policy.RejectUnsafeNames);
+            json.WriteNumberValue((int)policy.Symlinks);
+            json.WriteNumberValue((int)policy.ParentSymlinks);
+            json.WriteBooleanValue(policy.HardLinksToRegularFilesOnly);
+            json.WriteNumberValue(policy.Limits.MaximumCompressedBytes);
+            json.WriteNumberValue(policy.Limits.MaximumExpandedBytes);
+            json.WriteNumberValue(policy.Limits.MaximumFileBytes);
+            json.WriteNumberValue(policy.Limits.MaximumEntries);
+            json.WriteNumberValue(policy.Limits.MaximumPathCharacters);
+            json.WriteEndArray();
+            json.Flush();
+        }
+
+        return output.GetDigest().ToString();
     }
 
     private async ValueTask<(DiffId DiffId, long Entries, long Bytes)> ApplyAsync(ActiveSnapshot active, OciLayerDescriptor layer, OciUnpackPolicy policy, CancellationToken cancellationToken)

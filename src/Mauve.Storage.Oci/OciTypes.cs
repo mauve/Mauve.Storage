@@ -302,6 +302,20 @@ public sealed record OciUnpackPolicy
         ArgumentNullException.ThrowIfNull(Limits);
         Limits.Validate();
         ArgumentNullException.ThrowIfNull(AllowedExtendedAttributes);
+        var utf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+        foreach (var attribute in AllowedExtendedAttributes)
+        {
+            ArgumentNullException.ThrowIfNull(attribute);
+            try
+            {
+                _ = utf8.GetByteCount(attribute);
+            }
+            catch (EncoderFallbackException exception)
+            {
+                throw new ArgumentException("The unpack policy contains an invalid extended attribute name.", nameof(AllowedExtendedAttributes), exception);
+            }
+        }
+
         if (Ownership is not (OwnershipMode.Preserve or OwnershipMode.Squash) ||
             ParentSymlinks is not (ParentSymlinkPolicy.ResolveInRoot or ParentSymlinkPolicy.Reject) ||
             Symlinks is not (OciSymlinkPolicy.Verbatim or OciSymlinkPolicy.Contain) ||

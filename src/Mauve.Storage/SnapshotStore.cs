@@ -44,6 +44,7 @@ public sealed class SnapshotStore
     internal const string SizeName = "size";
     internal const string KeyName = "key";
     internal const string QuotaName = "quota";
+    private const string OciUnpackProvenanceName = "oci-unpack-provenance";
 
     private readonly StorageStore _store;
 
@@ -67,6 +68,12 @@ public sealed class SnapshotStore
         _ = key.Value;
         ArgumentNullException.ThrowIfNull(lease);
         lease.ThrowIfInvalid(_store);
+        if (options.OciUnpackProvenance is { } provenance &&
+            (!Digest.TryParse(provenance, out var parsedProvenance) || parsedProvenance.Algorithm != DigestAlgorithm.Sha256))
+        {
+            throw new ArgumentException("OCI unpack provenance must be a canonical SHA-256 digest.", nameof(options));
+        }
+
         if (options.QuotaBytes is { } quota)
         {
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(quota, nameof(options));
@@ -77,24 +84,32 @@ public sealed class SnapshotStore
         }
 
         using var guard = _store.EnterShared(cancellationToken);
-        var parentId = parent is { } parentKey ? ResolveCommitted(parentKey) : null;
-        var depth = parentId is null ? 0 : ChainIds(parentId).Count;
-        if (depth >= _store.Backend.MaximumChainDepth)
-        {
-            throw new StorageException(StorageErrorCodes.ChainTooDeep, $"snapshot chain depth {depth + 1} exceeds the {_store.Backend.Kind} limit of {_store.Backend.MaximumChainDepth}");
-        }
-
-        using (var names = LockNames(cancellationToken))
-        {
-            ThrowIfKeyExists(key);
-        }
-
         var id = Fs.RandomId();
         lease.ProtectSnapshot(id);
         var snapshots = _store.Layout.Snapshots;
+        var created = false;
         try
         {
-            Fs.Mkdir(snapshots, id, 0x1ED);
+            string? parentId;
+            using (var names = LockNames(cancellationToken))
+            {
+                parentId = parent is { } parentKey ? ResolveCommitted(parentKey) : null;
+                var depth = parentId is null ? 0 : ChainIds(parentId).Count;
+                if (depth >= _store.Backend.MaximumChainDepth)
+                {
+                    throw new StorageException(StorageErrorCodes.ChainTooDeep, $"snapshot chain depth {depth + 1} exceeds the {_store.Backend.Kind} limit of {_store.Backend.MaximumChainDepth}");
+                }
+
+                ThrowIfKeyExists(key);
+                Fs.Mkdir(snapshots, id, 0x1ED);
+                created = true;
+                if (parentId is not null)
+                {
+                    using var directory = Fs.OpenDirectory(snapshots, id);
+                    Fs.Symlink("../" + parentId, directory, ParentName);
+                }
+            }
+
             using (var directory = Fs.OpenDirectory(snapshots, id))
             {
                 if (parentId is null)
@@ -105,13 +120,17 @@ public sealed class SnapshotStore
                 {
                     using var parentDirectory = Fs.OpenDirectory(snapshots, parentId);
                     _store.BackendImplementation.CreateChild(directory, parentDirectory, options.QuotaBytes, cancellationToken);
-                    Fs.Symlink("../" + parentId, directory, ParentName);
                     Touch(snapshots, parentId);
                 }
 
                 if (options.QuotaBytes is { } bytes)
                 {
                     Fs.WriteFileAtomic(directory, QuotaName, System.Text.Encoding.ASCII.GetBytes(bytes.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+                }
+
+                if (options.OciUnpackProvenance is { } provenanceToWrite)
+                {
+                    Fs.WriteFileAtomic(directory, OciUnpackProvenanceName, System.Text.Encoding.ASCII.GetBytes(provenanceToWrite));
                 }
 
                 Fs.WriteFileAtomic(directory, KeyName, System.Text.Encoding.UTF8.GetBytes(key.Value));
@@ -124,7 +143,11 @@ public sealed class SnapshotStore
         }
         catch
         {
-            RemoveDirectory(id);
+            if (created)
+            {
+                RemoveDirectory(id);
+            }
+
             lease.ReleaseSnapshot(id);
             throw;
         }
@@ -142,16 +165,25 @@ public sealed class SnapshotStore
         ArgumentNullException.ThrowIfNull(lease);
         lease.ThrowIfInvalid(_store);
         using var guard = _store.EnterShared(cancellationToken);
-        var parentId = ResolveCommitted(parent);
         var id = Fs.RandomId();
         lease.ProtectSnapshot(id);
         var snapshots = _store.Layout.Snapshots;
+        var created = false;
         try
         {
-            Fs.Mkdir(snapshots, id, 0x1ED);
+            string parentId;
+            using (var names = LockNames(cancellationToken))
+            {
+                parentId = ResolveCommitted(parent);
+                ThrowIfKeyExists(key);
+                Fs.Mkdir(snapshots, id, 0x1ED);
+                created = true;
+                using var directory = Fs.OpenDirectory(snapshots, id);
+                Fs.Symlink("../" + parentId, directory, ParentName);
+            }
+
             using (var directory = Fs.OpenDirectory(snapshots, id))
             {
-                Fs.Symlink("../" + parentId, directory, ParentName);
                 Fs.WriteFileAtomic(directory, KeyName, System.Text.Encoding.UTF8.GetBytes(key.Value));
                 Fs.WriteFileAtomic(directory, UsedName, []);
                 Fs.Fsync(directory);
@@ -163,7 +195,11 @@ public sealed class SnapshotStore
         }
         catch
         {
-            RemoveDirectory(id);
+            if (created)
+            {
+                RemoveDirectory(id);
+            }
+
             lease.ReleaseSnapshot(id);
             throw;
         }
@@ -194,6 +230,16 @@ public sealed class SnapshotStore
     {
         using var guard = _store.EnterShared(cancellationToken);
         return ValueTask.FromResult(ReadInfo(key));
+    }
+
+    internal string? ReadOciUnpackProvenance(SnapshotKey key, CancellationToken cancellationToken)
+    {
+        using var guard = _store.EnterShared(cancellationToken);
+        var id = ResolveCommitted(key);
+        using var directory = Fs.OpenDirectory(_store.Layout.Snapshots, id);
+        return Fs.TryReadSmallFile(directory, OciUnpackProvenanceName, out var provenance, noFollow: true)
+            ? provenance
+            : null;
     }
 
     /// <summary>Lists all snapshots.</summary>
@@ -227,6 +273,7 @@ public sealed class SnapshotStore
         ArgumentNullException.ThrowIfNull(lease);
         lease.ThrowIfInvalid(_store);
         using var guard = _store.EnterShared(cancellationToken);
+        using var names = LockNames(cancellationToken);
         var id = TryResolve(_store.Layout.Committed, key);
         if (id is null)
         {
@@ -236,6 +283,61 @@ public sealed class SnapshotStore
         lease.ProtectSnapshot(id);
         Touch(_store.Layout.Snapshots, id);
         return ValueTask.FromResult(true);
+    }
+
+    /// <summary>
+    /// Opens a separately leased, bounded reader for a committed snapshot with
+    /// enforced immutability. Keep the store open for the entire reader lifetime.
+    /// </summary>
+    public async ValueTask<SnapshotReader> OpenReaderAsync(SnapshotKey key, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (_store.Backend.Format is not (TreeFormat.Full or TreeFormat.Delta) ||
+            !_store.Backend.Supports(StorageCapabilities.EnforcedImmutability))
+        {
+            throw new StorageException(StorageErrorCodes.Unsupported, "snapshot reading requires an immutable supported backend");
+        }
+
+        var lease = await _store.AcquireLeaseAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var protectedSnapshot = await TryProtectAsync(key, lease, cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!protectedSnapshot)
+            {
+                throw new StorageException(StorageErrorCodes.NotFound, "the committed snapshot does not exist");
+            }
+
+            using var guard = _store.EnterShared(cancellationToken);
+            var id = ResolveCommitted(key);
+            var delta = _store.Backend.Format == TreeFormat.Delta;
+            var roots = new List<Fd>();
+            try
+            {
+                var ids = delta ? ChainIds(id) : [id];
+                foreach (var current in ids)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    roots.Add(Fs.OpenDirectory(_store.Layout.Snapshots, current + "/" + StorageBackend.DataName));
+                }
+
+                cancellationToken.ThrowIfCancellationRequested();
+                return new SnapshotReader(_store, lease, roots, delta);
+            }
+            catch
+            {
+                foreach (var root in roots)
+                {
+                    root.Dispose();
+                }
+                throw;
+            }
+        }
+        catch
+        {
+            await lease.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
     }
 
     /// <summary>
@@ -689,8 +791,22 @@ public sealed class ActiveSnapshot : IAsyncDisposable
     public MountPlan GetMountPlan(MountPlanOptions? options = null)
     {
         ThrowIfNotActive();
+        Store.ThrowIfPathPlanUnavailable();
         using var guard = Store.EnterShared(CancellationToken.None);
         return Store.BackendImplementation.GetMountPlan(Store.Snapshots.BuildChain(Id, includeSelf: true), writable: true, options ?? MountPlanOptions.Default);
+    }
+
+    /// <summary>
+    /// Pins the active snapshot's mount directories beneath the open store. The snapshot and
+    /// its lease must outlive the returned plan and any sandbox using it.
+    /// </summary>
+    public PinnedSnapshotMountPlan OpenPinnedMountPlan(MountPlanOptions? options = null)
+    {
+        ThrowIfNotActive();
+        using var guard = Store.EnterShared(CancellationToken.None);
+        var chain = Store.Snapshots.BuildChain(Id, includeSelf: true);
+        var plan = Store.BackendImplementation.GetMountPlan(chain, writable: true, options ?? MountPlanOptions.Default);
+        return PinnedSnapshotMountPlan.Create(Store, chain, plan);
     }
 
     /// <summary>Mounts this snapshot at <paramref name="target"/> (root only). Dispose the result to unmount.</summary>
@@ -785,6 +901,7 @@ public sealed class ViewSnapshot : IAsyncDisposable
     public MountPlan GetMountPlan(MountPlanOptions? options = null)
     {
         ObjectDisposedException.ThrowIf(_disposed != 0, this);
+        _store.ThrowIfPathPlanUnavailable();
         using var guard = _store.EnterShared(CancellationToken.None);
         return _store.BackendImplementation.GetMountPlan(_store.Snapshots.BuildChain(Id, includeSelf: false), writable: false, (options ?? MountPlanOptions.Default) with { ReadOnly = true });
     }

@@ -12,6 +12,126 @@ public sealed class SnapshotStoreTests
 
     internal static FileMetadata File => new() { Mode = 0x1A4, ModifiedTime = DateTimeOffset.FromUnixTimeSeconds(1_700_000_000) };
 
+    [FeatureFact("FEAT-21", "FEAT-21-014")]
+    public async Task Protecting_a_committed_snapshot_waits_for_the_names_lock_and_cancellation_does_not_protect_it()
+    {
+        var test = await TestStore.CreateAsync().ConfigureAwait(false);
+        await using var testScope = test.ConfigureAwait(false);
+        var key = SnapshotKey.Create("protected");
+        var active = await test.Store.Snapshots.PrepareAsync(
+            SnapshotKey.Create("build"), null, null, test.Lease).ConfigureAwait(false);
+        await using (active.ConfigureAwait(false))
+        {
+            _ = await active.CommitAsync(key).ConfigureAwait(false);
+        }
+
+        await test.Lease.DisposeAsync().ConfigureAwait(false);
+        var readerLease = await test.Store.AcquireLeaseAsync().ConfigureAwait(false);
+        await using var readerLeaseScope = readerLease.ConfigureAwait(false);
+        using (test.Store.Snapshots.LockNames(CancellationToken.None))
+        using (var cancellation = new CancellationTokenSource())
+        {
+            await cancellation.CancelAsync().ConfigureAwait(false);
+            _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
+                await test.Store.Snapshots.TryProtectAsync(key, readerLease, cancellation.Token).ConfigureAwait(false)).ConfigureAwait(false);
+        }
+
+        Assert.True(await test.Store.Snapshots.TryProtectAsync(key, readerLease).ConfigureAwait(false));
+        var inUse = await Assert.ThrowsAsync<StorageException>(async () =>
+            await test.Store.Snapshots.RemoveAsync(key).ConfigureAwait(false)).ConfigureAwait(false);
+        Assert.Equal(StorageErrorCodes.InUse, inUse.Code);
+        await readerLease.DisposeAsync().ConfigureAwait(false);
+        await test.Store.Snapshots.RemoveAsync(key).ConfigureAwait(false);
+        var nextLease = await test.Store.AcquireLeaseAsync().ConfigureAwait(false);
+        await using var nextLeaseScope = nextLease.ConfigureAwait(false);
+        Assert.False(await test.Store.Snapshots.TryProtectAsync(key, nextLease).ConfigureAwait(false));
+    }
+
+    [FeatureTheory("FEAT-21", "FEAT-21-005")]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Parent_resolution_waits_for_the_names_lock_before_creating_a_child(bool view)
+    {
+        var test = await TestStore.CreateAsync().ConfigureAwait(false);
+        await using var testScope = test.ConfigureAwait(false);
+        var missing = SnapshotKey.Create("missing");
+        var child = SnapshotKey.Create("child");
+        using (test.Store.Snapshots.LockNames(CancellationToken.None))
+        using (var cancellation = new CancellationTokenSource())
+        {
+            await cancellation.CancelAsync().ConfigureAwait(false);
+            _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
+            {
+                if (view)
+                {
+                    _ = await test.Store.Snapshots.ViewAsync(child, missing, test.Lease, cancellation.Token).ConfigureAwait(false);
+                }
+                else
+                {
+                    _ = await test.Store.Snapshots.PrepareAsync(child, missing, null, test.Lease, cancellation.Token).ConfigureAwait(false);
+                }
+            }).ConfigureAwait(false);
+        }
+
+        Assert.Null(await test.Store.Snapshots.StatAsync(child).ConfigureAwait(false));
+        Assert.Empty(Lease.ReadLive(test.Store.Layout, removeDead: false, onDead: null).Snapshots);
+        var parent = SnapshotKey.Create("parent");
+        var build = await test.Store.Snapshots.PrepareAsync(
+            SnapshotKey.Create("parent-build"), null, null, test.Lease).ConfigureAwait(false);
+        await using (build.ConfigureAwait(false))
+        {
+            _ = await build.CommitAsync(parent).ConfigureAwait(false);
+        }
+
+        await test.Lease.DisposeAsync().ConfigureAwait(false);
+        var childLease = await test.Store.AcquireLeaseAsync().ConfigureAwait(false);
+        await using var childLeaseScope = childLease.ConfigureAwait(false);
+        var handle = view
+            ? (IAsyncDisposable)await test.Store.Snapshots.ViewAsync(child, parent, childLease).ConfigureAwait(false)
+            : await test.Store.Snapshots.PrepareAsync(child, parent, null, childLease).ConfigureAwait(false);
+        await using (handle.ConfigureAwait(false))
+        {
+            var inUse = await Assert.ThrowsAsync<StorageException>(async () =>
+                await test.Store.Snapshots.RemoveAsync(parent).ConfigureAwait(false)).ConfigureAwait(false);
+            Assert.Equal(StorageErrorCodes.InUse, inUse.Code);
+        }
+
+        await test.Store.Snapshots.RemoveAsync(parent).ConfigureAwait(false);
+    }
+
+    [FeatureFact("FEAT-21", "FEAT-21-014")]
+    public async Task Snapshot_reference_resolution_waits_for_the_names_lock_before_publication()
+    {
+        var test = await TestStore.CreateAsync().ConfigureAwait(false);
+        await using var testScope = test.ConfigureAwait(false);
+        var name = ReferenceName.Create("test/reference");
+        using (test.Store.Snapshots.LockNames(CancellationToken.None))
+        using (var cancellation = new CancellationTokenSource())
+        {
+            await cancellation.CancelAsync().ConfigureAwait(false);
+            _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
+                await test.Store.References.SetAsync(
+                    name, SnapshotKey.Create("missing"), cancellation.Token).ConfigureAwait(false)).ConfigureAwait(false);
+        }
+
+        Assert.Null(await test.Store.References.GetAsync(name).ConfigureAwait(false));
+        var parent = SnapshotKey.Create("parent");
+        var build = await test.Store.Snapshots.PrepareAsync(
+            SnapshotKey.Create("parent-build"), null, null, test.Lease).ConfigureAwait(false);
+        await using (build.ConfigureAwait(false))
+        {
+            _ = await build.CommitAsync(parent).ConfigureAwait(false);
+        }
+
+        await test.Store.References.SetAsync(name, parent).ConfigureAwait(false);
+        await test.Lease.DisposeAsync().ConfigureAwait(false);
+        var inUse = await Assert.ThrowsAsync<StorageException>(async () =>
+            await test.Store.Snapshots.RemoveAsync(parent).ConfigureAwait(false)).ConfigureAwait(false);
+        Assert.Equal(StorageErrorCodes.InUse, inUse.Code);
+        Assert.True(await test.Store.References.RemoveAsync(name).ConfigureAwait(false));
+        await test.Store.Snapshots.RemoveAsync(parent).ConfigureAwait(false);
+    }
+
     [FeatureTheory("FEAT-21", "FEAT-21-005")]
     [InlineData(StorageBackendKind.Reflink)]
     [InlineData(StorageBackendKind.Overlay)]

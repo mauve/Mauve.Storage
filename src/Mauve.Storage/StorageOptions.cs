@@ -138,6 +138,8 @@ public sealed record PrepareOptions
 
     /// <summary>Maximum bytes the snapshot may write; <see langword="null"/> for none. Fails closed when unsupported.</summary>
     public long? QuotaBytes { get; init; }
+
+    internal string? OciUnpackProvenance { get; init; }
 }
 
 /// <summary>Options for <see cref="StorageStore.CollectGarbageAsync"/>.</summary>

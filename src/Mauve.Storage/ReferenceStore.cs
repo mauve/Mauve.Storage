@@ -78,6 +78,7 @@ public sealed class ReferenceStore
     {
         _ = name.Value;
         using var guard = _store.EnterShared(cancellationToken);
+        using var names = _store.Snapshots.LockNames(cancellationToken);
         if (_store.Snapshots.ResolveAny(key) is null)
         {
             throw new StorageException(StorageErrorCodes.NotFound, $"snapshot '{key}' does not exist");

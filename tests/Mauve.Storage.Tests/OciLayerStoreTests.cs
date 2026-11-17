@@ -57,6 +57,80 @@ public sealed class OciLayerStoreTests
         Assert.Empty(await BlobStoreTests.ToListAsync(test.Store.Snapshots.ListAsync()).ConfigureAwait(false));
     }
 
+    [FeatureFact("FEAT-21", "FEAT-21-010")]
+    public async Task A_permissively_unpacked_chain_cannot_bypass_strict_policy()
+    {
+        var test = await TestStore.CreateAsync().ConfigureAwait(false);
+        await using var testScope = test.ConfigureAwait(false);
+        var layer = await new LayerBuilder().File("unsafe:name", "x").BuildAsync().ConfigureAwait(false);
+        await IngestAsync(test, layer).ConfigureAwait(false);
+        var layers = new OciLayerStore(test.Store);
+        _ = await layers.UnpackAsync([layer.Descriptor], new OciUnpackOptions { Policy = PortablePolicy }, test.Lease).ConfigureAwait(false);
+
+        var error = await Assert.ThrowsAsync<StorageException>(async () =>
+            await layers.UnpackAsync([layer.Descriptor], new OciUnpackOptions { Policy = PortableStrict }, test.Lease).ConfigureAwait(false)).ConfigureAwait(false);
+        Assert.Equal(StorageErrorCodes.LayerRejected, error.Code);
+    }
+
+    [FeatureFact("FEAT-21", "FEAT-21-012")]
+    public async Task A_cached_chain_cannot_hide_a_mismatched_compressed_layer()
+    {
+        var test = await TestStore.CreateAsync().ConfigureAwait(false);
+        await using var testScope = test.ConfigureAwait(false);
+        var first = await new LayerBuilder().File("a", "first").BuildAsync().ConfigureAwait(false);
+        var second = await new LayerBuilder().File("a", "other").BuildAsync().ConfigureAwait(false);
+        await IngestAsync(test, first, second).ConfigureAwait(false);
+        var layers = new OciLayerStore(test.Store);
+        _ = await layers.UnpackAsync([first.Descriptor], new OciUnpackOptions { Policy = PortablePolicy }, test.Lease).ConfigureAwait(false);
+
+        var forged = second.Descriptor with { DiffId = first.Descriptor.DiffId };
+        var error = await Assert.ThrowsAsync<StorageException>(async () =>
+            await layers.UnpackAsync([forged], new OciUnpackOptions { Policy = PortablePolicy }, test.Lease).ConfigureAwait(false)).ConfigureAwait(false);
+        Assert.Equal(StorageErrorCodes.DigestMismatch, error.Code);
+    }
+
+    [FeatureFact("FEAT-21", "FEAT-21-010")]
+    public async Task A_cached_chain_cannot_bypass_a_stricter_entry_limit()
+    {
+        var test = await TestStore.CreateAsync().ConfigureAwait(false);
+        await using var testScope = test.ConfigureAwait(false);
+        var layer = await new LayerBuilder().File("a", "x").File("b", "y").BuildAsync().ConfigureAwait(false);
+        await IngestAsync(test, layer).ConfigureAwait(false);
+        var layers = new OciLayerStore(test.Store);
+        _ = await layers.UnpackAsync([layer.Descriptor], new OciUnpackOptions { Policy = PortablePolicy }, test.Lease).ConfigureAwait(false);
+        var restricted = PortablePolicy with { Limits = OciLayerLimits.Default with { MaximumEntries = 1 } };
+
+        var error = await Assert.ThrowsAsync<StorageException>(async () =>
+            await layers.UnpackAsync([layer.Descriptor], new OciUnpackOptions { Policy = restricted }, test.Lease).ConfigureAwait(false)).ConfigureAwait(false);
+        Assert.Equal(StorageErrorCodes.LimitExceeded, error.Code);
+    }
+
+    [FeatureFact("FEAT-21", "FEAT-21-010")]
+    public async Task A_chain_without_provenance_is_not_reused_or_overwritten()
+    {
+        var test = await TestStore.CreateAsync().ConfigureAwait(false);
+        await using var testScope = test.ConfigureAwait(false);
+        var layer = await new LayerBuilder().File("a", "valid").BuildAsync().ConfigureAwait(false);
+        await IngestAsync(test, layer).ConfigureAwait(false);
+        var chain = ChainId.Next(null, layer.Descriptor.DiffId!.Value);
+        var active = await test.Store.Snapshots.PrepareAsync(SnapshotKey.Create("legacy"), null, null, test.Lease).ConfigureAwait(false);
+        await using (active.ConfigureAwait(false))
+        {
+            using var writer = active.OpenWriter(SnapshotStoreTests.WriterOptions);
+            await SnapshotStoreTests.WriteAsync(writer, "a", "untrusted").ConfigureAwait(false);
+            writer.Complete();
+            _ = await active.CommitAsync(chain.SnapshotKey).ConfigureAwait(false);
+        }
+
+        var error = await Assert.ThrowsAsync<StorageException>(async () =>
+            await new OciLayerStore(test.Store).UnpackAsync([layer.Descriptor],
+                new OciUnpackOptions { Policy = PortablePolicy }, test.Lease).ConfigureAwait(false)).ConfigureAwait(false);
+        Assert.Equal(StorageErrorCodes.AlreadyExists, error.Code);
+        var tree = await FlattenAsync(test, chain.SnapshotKey).ConfigureAwait(false);
+        Assert.Equal("untrusted", tree["a"]);
+        _ = Assert.Single(await BlobStoreTests.ToListAsync(test.Store.Snapshots.ListAsync()).ConfigureAwait(false));
+    }
+
     [FeatureFact("FEAT-21", "FEAT-21-012")]
     public async Task Rejects_corrupted_compressed_content_with_a_stable_code()
     {

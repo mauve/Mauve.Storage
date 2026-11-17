@@ -121,18 +121,21 @@ public sealed class Lease : IAsyncDisposable
     }
 
     /// <summary>Reads the protected entries of every live lease; dead leases are removed when <paramref name="removeDead"/> is set.</summary>
-    internal static (HashSet<string> Snapshots, HashSet<string> Blobs) ReadLive(StoreLayout layout, bool removeDead, Action<string>? onDead)
+    internal static (HashSet<string> Snapshots, HashSet<string> Blobs) ReadLive(
+        StoreLayout layout, bool removeDead, Action<string>? onDead, int maximumEntries = int.MaxValue)
     {
         var snapshots = new HashSet<string>(StringComparer.Ordinal);
         var blobs = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var (name, _) in Fs.ReadDirectory(layout.Leases))
+        var leases = Fs.ReadDirectory(layout.Leases, maximumEntries);
+        var remaining = maximumEntries - leases.Count;
+        foreach (var (name, _) in leases)
         {
             if (name.StartsWith(".tmp-", StringComparison.Ordinal))
             {
                 continue;
             }
 
-            if (!ReadIfLive(layout.Leases, name, snapshots, blobs) && removeDead)
+            if (!ReadIfLive(layout.Leases, name, snapshots, blobs, ref remaining) && removeDead)
             {
                 onDead?.Invoke(name);
             }
@@ -142,7 +145,7 @@ public sealed class Lease : IAsyncDisposable
     }
 
     /// <summary>Adds the entries of lease <paramref name="name"/>; returns <see langword="false"/> when the lease is dead.</summary>
-    private static bool ReadIfLive(Fd leases, string name, HashSet<string> snapshots, HashSet<string> blobs)
+    private static bool ReadIfLive(Fd leases, string name, HashSet<string> snapshots, HashSet<string> blobs, ref int remaining)
     {
         using var directory = Fs.TryOpenDirectory(leases, name);
         if (directory is null)
@@ -155,7 +158,9 @@ public sealed class Lease : IAsyncDisposable
             return false;
         }
 
-        foreach (var (entry, _) in Fs.ReadDirectory(directory))
+        var entries = Fs.ReadDirectory(directory, remaining);
+        remaining -= entries.Count;
+        foreach (var (entry, _) in entries)
         {
             if (entry.StartsWith("snapshot:", StringComparison.Ordinal))
             {
