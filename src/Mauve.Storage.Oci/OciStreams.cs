@@ -3,9 +3,16 @@ using System.Security.Cryptography;
 namespace Mauve.Storage.Oci;
 
 /// <summary>A read-only pass-through that counts bytes, optionally hashes them, and enforces a byte limit.</summary>
-internal sealed class MeteredReadStream(Stream inner, long limit, string limitDescription, bool hash, bool leaveOpen) : Stream
+internal sealed class MeteredReadStream(Stream inner, long limit, string limitDescription, bool hash, bool leaveOpen, DigestAlgorithm hashAlgorithm = DigestAlgorithm.Sha256) : Stream
 {
-    private readonly IncrementalHash? _hash = hash ? IncrementalHash.CreateHash(HashAlgorithmName.SHA256) : null;
+    private readonly IncrementalHash? _hash = hash ? IncrementalHash.CreateHash(hashAlgorithm switch
+    {
+        DigestAlgorithm.Sha256 => HashAlgorithmName.SHA256,
+        DigestAlgorithm.Sha512 => HashAlgorithmName.SHA512,
+        DigestAlgorithm.None => throw new ArgumentOutOfRangeException(nameof(hashAlgorithm)),
+        _ => throw new ArgumentOutOfRangeException(nameof(hashAlgorithm)),
+    }) : null;
+    private bool _disposed;
 
     public long BytesRead { get; private set; }
 
@@ -26,9 +33,9 @@ internal sealed class MeteredReadStream(Stream inner, long limit, string limitDe
     public Digest GetDigest()
     {
         var hashValue = _hash ?? throw new InvalidOperationException("Hashing is disabled.");
-        Span<byte> value = stackalloc byte[SHA256.HashSizeInBytes];
-        _ = hashValue.GetCurrentHash(value);
-        return Digest.FromHash(DigestAlgorithm.Sha256, value);
+        Span<byte> value = stackalloc byte[SHA512.HashSizeInBytes];
+        var written = hashValue.GetCurrentHash(value);
+        return Digest.FromHash(hashAlgorithm, value[..written]);
     }
 
     public override int Read(byte[] buffer, int offset, int count) => Read(buffer.AsSpan(offset, count));
@@ -56,8 +63,9 @@ internal sealed class MeteredReadStream(Stream inner, long limit, string limitDe
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing)
+        if (disposing && !_disposed)
         {
+            _disposed = true;
             _hash?.Dispose();
             if (!leaveOpen)
             {

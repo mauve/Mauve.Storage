@@ -112,6 +112,12 @@ public sealed record StorageStoreOptions(string Root)
     /// <summary>The privilege model of the calling process.</summary>
     public StorageIdentity Identity { get; init; } = StorageIdentity.Root;
 
+    /// <summary>
+    /// Requires an owner-only store root and exclusive process access for the
+    /// lifetime of the opened store.
+    /// </summary>
+    public bool ExclusiveProcessAccess { get; init; }
+
     /// <summary>Default eviction targets for <see cref="StorageStore.CollectGarbageAsync"/>.</summary>
     public EvictionPolicy Eviction { get; init; }
 

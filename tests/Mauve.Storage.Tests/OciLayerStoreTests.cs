@@ -41,6 +41,128 @@ public sealed class OciLayerStoreTests
         Assert.Equal(image.SnapshotKey, (await test.Store.Snapshots.StatAsync(container.Key).ConfigureAwait(false))!.Parent);
     }
 
+    [FeatureFact("FEAT-21", "FEAT-21-010")]
+    public async Task Reused_chain_keeps_all_layer_blobs_leased_until_the_caller_releases_them()
+    {
+        var test = await TestStore.CreateAsync().ConfigureAwait(false);
+        await using var testScope = test.ConfigureAwait(false);
+        var first = await new LayerBuilder().File("a", "first").BuildAsync().ConfigureAwait(false);
+        var second = await new LayerBuilder().File("b", "second").BuildAsync().ConfigureAwait(false);
+        await IngestAsync(test, first, second).ConfigureAwait(false);
+        var layers = new OciLayerStore(test.Store);
+        var options = new OciUnpackOptions { Policy = PortablePolicy };
+        var image = await layers.UnpackAsync([first.Descriptor, second.Descriptor], options, test.Lease).ConfigureAwait(false);
+        var reuseLease = await test.Store.AcquireLeaseAsync().ConfigureAwait(false);
+        await using var reuseLeaseScope = reuseLease.ConfigureAwait(false);
+
+        var reused = await layers.UnpackAsync([first.Descriptor, second.Descriptor], options, reuseLease).ConfigureAwait(false);
+        await test.Lease.DisposeAsync().ConfigureAwait(false);
+        var evictAll = new GcOptions { MinimumAge = TimeSpan.Zero, Eviction = new EvictionPolicy(0, 1) };
+        _ = await test.Store.CollectGarbageAsync(evictAll).ConfigureAwait(false);
+
+        Assert.All(reused.Layers, layer => Assert.True(layer.Reused));
+        Assert.NotNull(await test.Store.Snapshots.StatAsync(image.SnapshotKey).ConfigureAwait(false));
+        Assert.NotNull(await test.Store.Blobs.TryGetAsync(first.Descriptor.Digest).ConfigureAwait(false));
+        Assert.NotNull(await test.Store.Blobs.TryGetAsync(second.Descriptor.Digest).ConfigureAwait(false));
+
+        await reuseLease.DisposeAsync().ConfigureAwait(false);
+        _ = await test.Store.CollectGarbageAsync(evictAll).ConfigureAwait(false);
+        Assert.Null(await test.Store.Snapshots.StatAsync(image.SnapshotKey).ConfigureAwait(false));
+        Assert.Null(await test.Store.Blobs.TryGetAsync(first.Descriptor.Digest).ConfigureAwait(false));
+        Assert.Null(await test.Store.Blobs.TryGetAsync(second.Descriptor.Digest).ConfigureAwait(false));
+    }
+
+    [FeatureFact("FEAT-21", "FEAT-21-010")]
+    public async Task Reused_chain_rejects_a_blob_removed_after_its_original_lease_ended()
+    {
+        var test = await TestStore.CreateAsync().ConfigureAwait(false);
+        await using var testScope = test.ConfigureAwait(false);
+        var layer = await new LayerBuilder().File("a", "valid").BuildAsync().ConfigureAwait(false);
+        await IngestAsync(test, layer).ConfigureAwait(false);
+        var layers = new OciLayerStore(test.Store);
+        var options = new OciUnpackOptions { Policy = PortablePolicy };
+        var image = await layers.UnpackAsync([layer.Descriptor], options, test.Lease).ConfigureAwait(false);
+        var snapshotLease = await test.Store.AcquireLeaseAsync().ConfigureAwait(false);
+        await using var snapshotLeaseScope = snapshotLease.ConfigureAwait(false);
+        Assert.True(await test.Store.Snapshots.TryProtectAsync(image.SnapshotKey, snapshotLease).ConfigureAwait(false));
+        await test.Lease.DisposeAsync().ConfigureAwait(false);
+        _ = await test.Store.CollectGarbageAsync(new GcOptions { MinimumAge = TimeSpan.Zero, Eviction = new EvictionPolicy(0, 1) }).ConfigureAwait(false);
+        Assert.Null(await test.Store.Blobs.TryGetAsync(layer.Descriptor.Digest).ConfigureAwait(false));
+
+        var error = await Assert.ThrowsAsync<StorageException>(async () =>
+            await layers.UnpackAsync([layer.Descriptor], options, snapshotLease).ConfigureAwait(false)).ConfigureAwait(false);
+
+        Assert.Equal(StorageErrorCodes.NotFound, error.Code);
+        Assert.NotNull(await test.Store.Snapshots.StatAsync(image.SnapshotKey).ConfigureAwait(false));
+    }
+
+    [FeatureFact("FEAT-21", "FEAT-21-010")]
+    public async Task Reused_chain_rejects_a_blob_whose_size_has_changed()
+    {
+        var test = await TestStore.CreateAsync().ConfigureAwait(false);
+        await using var testScope = test.ConfigureAwait(false);
+        var layer = await new LayerBuilder().File("a", "valid").BuildAsync().ConfigureAwait(false);
+        await IngestAsync(test, layer).ConfigureAwait(false);
+        var layers = new OciLayerStore(test.Store);
+        var options = new OciUnpackOptions { Policy = PortablePolicy };
+        var image = await layers.UnpackAsync([layer.Descriptor], options, test.Lease).ConfigureAwait(false);
+        var path = Path.Combine(test.Directory, "store", "blobs", "sha256", layer.Descriptor.Digest.Hex);
+        File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        await File.WriteAllBytesAsync(path, new byte[layer.Blob.Length + 1]).ConfigureAwait(false);
+
+        var error = await Assert.ThrowsAsync<StorageException>(async () =>
+            await layers.UnpackAsync([layer.Descriptor], options, test.Lease).ConfigureAwait(false)).ConfigureAwait(false);
+
+        Assert.Equal(StorageErrorCodes.DigestMismatch, error.Code);
+        Assert.NotNull(await test.Store.Snapshots.StatAsync(image.SnapshotKey).ConfigureAwait(false));
+    }
+
+    [FeatureTheory("FEAT-21", "FEAT-21-012")]
+    [InlineData(DigestAlgorithm.Sha256, true)]
+    [InlineData(DigestAlgorithm.Sha256, false)]
+    [InlineData(DigestAlgorithm.Sha512, true)]
+    [InlineData(DigestAlgorithm.Sha512, false)]
+    public async Task Unpack_rejects_a_same_sized_blob_with_a_changed_compressed_digest(DigestAlgorithm algorithm, bool verifyDiffId)
+    {
+        var test = await TestStore.CreateAsync().ConfigureAwait(false);
+        await using var testScope = test.ConfigureAwait(false);
+        var layer = await new LayerBuilder().File("a", "valid").BuildAsync(OciCompression.Gzip).ConfigureAwait(false);
+        var digest = Digest.Compute(layer.Blob, algorithm);
+        var descriptor = layer.Descriptor with { Digest = digest };
+        using var source = new MemoryStream(layer.Blob, writable: false);
+        _ = await test.Store.Blobs.IngestAsync(digest, layer.Blob.Length, source, test.Lease).ConfigureAwait(false);
+        var path = Path.Combine(test.Directory, "store", "blobs", digest.ToString().Split(':')[0], digest.Hex);
+        var changed = layer.Blob.ToArray();
+        changed[4] ^= 1;
+        File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        await File.WriteAllBytesAsync(path, changed).ConfigureAwait(false);
+
+        var error = await Assert.ThrowsAsync<StorageException>(async () =>
+            await new OciLayerStore(test.Store).UnpackAsync([descriptor],
+                new OciUnpackOptions { Policy = PortablePolicy, VerifyDiffId = verifyDiffId }, test.Lease).ConfigureAwait(false)).ConfigureAwait(false);
+
+        Assert.Equal(StorageErrorCodes.DigestMismatch, error.Code);
+        Assert.Empty(await BlobStoreTests.ToListAsync(test.Store.Snapshots.ListAsync()).ConfigureAwait(false));
+    }
+
+    [FeatureFact("FEAT-21", "FEAT-21-012")]
+    public async Task Unpack_accepts_a_valid_sha512_compressed_blob()
+    {
+        var test = await TestStore.CreateAsync().ConfigureAwait(false);
+        await using var testScope = test.ConfigureAwait(false);
+        var layer = await new LayerBuilder().File("a", "valid").BuildAsync(OciCompression.Gzip).ConfigureAwait(false);
+        var digest = Digest.Compute(layer.Blob, DigestAlgorithm.Sha512);
+        var descriptor = layer.Descriptor with { Digest = digest };
+        using var source = new MemoryStream(layer.Blob, writable: false);
+        _ = await test.Store.Blobs.IngestAsync(digest, layer.Blob.Length, source, test.Lease).ConfigureAwait(false);
+
+        var image = await new OciLayerStore(test.Store).UnpackAsync(
+            [descriptor], new OciUnpackOptions { Policy = PortablePolicy }, test.Lease).ConfigureAwait(false);
+
+        Assert.False(Assert.Single(image.Layers).Reused);
+        Assert.Equal("valid", (await FlattenAsync(test, image.SnapshotKey).ConfigureAwait(false))["a"]);
+    }
+
     [FeatureFact("FEAT-21", "FEAT-21-012")]
     public async Task Rejects_a_layer_whose_content_does_not_match_its_diff_id()
     {

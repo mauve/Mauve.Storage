@@ -42,6 +42,10 @@ public sealed class OciLayerStore
     /// reusing snapshots by chain ID and unpacking only what is missing. Every chain snapshot and layer blob
     /// is added to <paramref name="lease"/>.
     /// </summary>
+    /// <remarks>
+    /// Leases prevent coordinated garbage collection; they do not authenticate or protect store contents
+    /// from uncoordinated mutation. The caller must trust and protect the store contents.
+    /// </remarks>
     /// <exception cref="StorageException">
     /// A blob is missing (<c>MS-STORAGE-0004</c>), a size or diff ID does not match (<c>MS-STORAGE-0003</c>), the
     /// layer violates the policy (<c>MS-STORAGE-0007</c>) or its limits (<c>MS-STORAGE-0008</c>), decompression
@@ -291,20 +295,21 @@ public sealed class OciLayerStore
 
     private async ValueTask<UnpackedLayer> UnpackLayerAsync(OciLayerDescriptor layer, ChainId? parent, string provenance, OciUnpackOptions options, Lease lease, CancellationToken cancellationToken)
     {
-        if (layer.DiffId is { } known)
-        {
-            var knownChain = ChainId.Next(parent, known);
-            if (await Store.Snapshots.TryProtectAsync(knownChain.SnapshotKey, lease, cancellationToken).ConfigureAwait(false) &&
-                Store.Snapshots.ReadOciUnpackProvenance(knownChain.SnapshotKey, cancellationToken) == provenance)
-            {
-                StorageMetrics.RecordLayerUnpack("reused", TimeSpan.Zero);
-                return new UnpackedLayer(layer, known, knownChain, Reused: true);
-            }
-        }
-
         var started = Stopwatch.GetTimestamp();
         try
         {
+            if (layer.DiffId is { } known)
+            {
+                var knownChain = ChainId.Next(parent, known);
+                if (await Store.Snapshots.TryProtectAsync(knownChain.SnapshotKey, lease, cancellationToken).ConfigureAwait(false) &&
+                    Store.Snapshots.ReadOciUnpackProvenance(knownChain.SnapshotKey, cancellationToken) == provenance)
+                {
+                    await ProtectLayerBlobAsync(layer, lease, cancellationToken).ConfigureAwait(false);
+                    StorageMetrics.RecordLayerUnpack("reused", TimeSpan.Zero);
+                    return new UnpackedLayer(layer, known, knownChain, Reused: true);
+                }
+            }
+
             var result = await UnpackNewAsync(layer, parent, provenance, options, lease, started, cancellationToken).ConfigureAwait(false);
             StorageMetrics.RecordLayerUnpack(result.Reused ? "reused" : "unpacked", Stopwatch.GetElapsedTime(started));
             return result;
@@ -324,13 +329,7 @@ public sealed class OciLayerStore
             throw new StorageException(StorageErrorCodes.LimitExceeded, $"layer {layer.Digest} is larger than {limits.MaximumCompressedBytes} bytes");
         }
 
-        var blob = await Store.Blobs.TryProtectAsync(layer.Digest, lease, cancellationToken).ConfigureAwait(false) ??
-            throw new StorageException(StorageErrorCodes.NotFound, $"layer blob {layer.Digest} is not in the blob store");
-        if (blob.Size != layer.Size)
-        {
-            throw new StorageException(StorageErrorCodes.DigestMismatch, $"layer blob {layer.Digest} is {blob.Size} bytes, the descriptor says {layer.Size}");
-        }
-
+        await ProtectLayerBlobAsync(layer, lease, cancellationToken).ConfigureAwait(false);
         var temporaryKey = SnapshotKey.Create("oci/unpack/" + Guid.NewGuid().ToString("N"));
         var prepareOptions = new PrepareOptions { OciUnpackProvenance = provenance };
         var active = await Store.Snapshots.PrepareAsync(temporaryKey, parent?.SnapshotKey, prepareOptions, lease, cancellationToken).ConfigureAwait(false);
@@ -352,6 +351,16 @@ public sealed class OciLayerStore
             }
 
             return new UnpackedLayer(layer, diffId, chain, Reused: !unpacked);
+        }
+    }
+
+    private async ValueTask ProtectLayerBlobAsync(OciLayerDescriptor layer, Lease lease, CancellationToken cancellationToken)
+    {
+        var blob = await Store.Blobs.TryProtectAsync(layer.Digest, lease, cancellationToken).ConfigureAwait(false) ??
+            throw new StorageException(StorageErrorCodes.NotFound, $"layer blob {layer.Digest} is not in the blob store");
+        if (blob.Size != layer.Size)
+        {
+            throw new StorageException(StorageErrorCodes.DigestMismatch, $"layer blob {layer.Digest} is {blob.Size} bytes, the descriptor says {layer.Size}");
         }
     }
 
@@ -444,7 +453,10 @@ public sealed class OciLayerStore
     {
         _ = OciMediaTypes.TryGetCompression(layer.MediaType, out var compression);
         var blob = await Store.Blobs.OpenReadAsync(layer.Digest, cancellationToken).ConfigureAwait(false);
-        using var tar = new MeteredReadStream(OpenDecompression(blob, compression), policy.Limits.MaximumExpandedBytes, "the expanded layer", hash: true, leaveOpen: false);
+        using var compressed = new MeteredReadStream(blob, policy.Limits.MaximumCompressedBytes, "the compressed layer",
+            hash: true, leaveOpen: false, hashAlgorithm: layer.Digest.Algorithm);
+        using var decompressed = OpenDecompression(compressed, compression);
+        using var tar = new MeteredReadStream(decompressed, policy.Limits.MaximumExpandedBytes, "the expanded layer", hash: true, leaveOpen: true);
         using var writer = active.OpenWriter(new SnapshotWriterOptions { Ownership = policy.Ownership, ParentSymlinks = policy.ParentSymlinks });
         var reader = new TarStreamReader(tar, policy.Limits.MaximumPathCharacters * TarPathBytesPerCharacter);
         var applier = new OciLayerApplier(writer, policy, Store.Logger);
@@ -452,10 +464,16 @@ public sealed class OciLayerStore
         {
             await applier.ApplyAsync(reader, cancellationToken).ConfigureAwait(false);
             await reader.DrainAsync(cancellationToken).ConfigureAwait(false);
+            await compressed.CopyToAsync(Stream.Null, 64 * 1024, cancellationToken).ConfigureAwait(false);
         }
         catch (InvalidDataException exception)
         {
             throw new StorageException(StorageErrorCodes.DecompressionFailed, $"layer {layer.Digest} could not be decompressed", 0, exception);
+        }
+
+        if (compressed.BytesRead != layer.Size || compressed.GetDigest() != layer.Digest)
+        {
+            throw new StorageException(StorageErrorCodes.DigestMismatch, $"layer blob {layer.Digest} did not match its descriptor while unpacking");
         }
 
         writer.Complete();

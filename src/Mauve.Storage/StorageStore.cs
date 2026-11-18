@@ -26,14 +26,19 @@ public sealed class StorageStore : IAsyncDisposable
 {
     internal const string FormatVersion = "1";
     private const string LockName = ".lock";
+    internal const string ExclusiveProcessLockName = ".exclusive.lock";
     private const string BackendRecordName = "backend";
 
     private readonly Fd _root;
+    private readonly StoreLock? _exclusiveProcessLock;
     private int _disposed;
 
-    private StorageStore(Fd root, string rootPath, StorageStoreOptions options, StorageBackend backend, ILogger logger, bool pinnedRoot)
+    private StorageStore(
+        Fd root, string rootPath, StorageStoreOptions options, StorageBackend backend, ILogger logger,
+        bool pinnedRoot, StoreLock? exclusiveProcessLock)
     {
         _root = root;
+        _exclusiveProcessLock = exclusiveProcessLock;
         BackendImplementation = backend;
         RootPath = rootPath;
         Options = options;
@@ -193,7 +198,14 @@ public sealed class StorageStore : IAsyncDisposable
                 }
                 finally
                 {
-                    _root.Dispose();
+                    try
+                    {
+                        _root.Dispose();
+                    }
+                    finally
+                    {
+                        _exclusiveProcessLock?.Dispose();
+                    }
                 }
             }
         }
@@ -261,6 +273,7 @@ public sealed class StorageStore : IAsyncDisposable
     private static StorageStore OpenRoot(
         Fd root, string rootPath, StorageStoreOptions options, ILogger logger, bool pinnedRoot, CancellationToken cancellationToken)
     {
+        StoreLock? exclusiveProcessLock = null;
         try
         {
             var stat = Fs.Fstat(root);
@@ -274,10 +287,21 @@ public sealed class StorageStore : IAsyncDisposable
                 throw new StorageException(StorageErrorCodes.StoreOpenFailed, "the store root must not be group- or world-writable");
             }
 
+            if (options.ExclusiveProcessAccess && (stat.Permissions & 0x3F) != 0)
+            {
+                throw new StorageException(StorageErrorCodes.StoreOpenFailed,
+                    "exclusive process access requires an owner-only store root");
+            }
+
             var statfs = Fs.StatFs(root);
             if (statfs.Type == LibC.OverlaySuperMagic)
             {
                 throw new StorageException(StorageErrorCodes.Unsupported, "the store root must not be on overlayfs");
+            }
+
+            if (options.ExclusiveProcessAccess)
+            {
+                exclusiveProcessLock = StoreLock.AcquireExclusiveProcess(root, cancellationToken);
             }
 
             using (var lockFile = Fs.Open(root, LockName, LibC.OReadWrite | LibC.OCreate, 0x180))
@@ -289,7 +313,7 @@ public sealed class StorageStore : IAsyncDisposable
             var recorded = ReadBackendRecord(root);
             var (factory, probe) = SelectBackend(context, recorded);
             var backend = factory.Open(context, probe);
-            var store = new StorageStore(root, rootPath, options, backend, logger, pinnedRoot);
+            var store = new StorageStore(root, rootPath, options, backend, logger, pinnedRoot, exclusiveProcessLock);
             try
             {
                 store.Initialize(recorded is null, cancellationToken);
@@ -304,6 +328,7 @@ public sealed class StorageStore : IAsyncDisposable
         }
         catch
         {
+            exclusiveProcessLock?.Dispose();
             root.Dispose();
             throw;
         }
@@ -434,6 +459,30 @@ internal sealed class StoreLock : IDisposable
     private StoreLock(Fd fd)
     {
         _fd = fd;
+    }
+
+    public static StoreLock AcquireExclusiveProcess(Fd root, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var fd = Fs.Open(root, StorageStore.ExclusiveProcessLockName,
+            LibC.OReadWrite | LibC.OCreate, 0x180);
+        try
+        {
+            if (!Fs.TryLock(fd, LibC.LockExclusive))
+            {
+                throw new StorageException(StorageErrorCodes.StoreOpenFailed,
+                    "the store is already open for exclusive process access");
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            var held = new StoreLock(fd);
+            fd = null;
+            return held;
+        }
+        finally
+        {
+            fd?.Dispose();
+        }
     }
 
     public static StoreLock Acquire(StorageStore store, Fd root, int operation, CancellationToken cancellationToken)

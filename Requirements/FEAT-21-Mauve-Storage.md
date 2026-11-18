@@ -94,13 +94,21 @@ Every publication MUST be atomic and durable. Processes sharing a store MUST
 coordinate with `flock` on `<root>/.lock`: shared for normal operations and
 exclusive for collection and migration. Opening a store MUST remove abandoned
 temporary entries and MUST fail closed when the recorded backend or format
-version does not match.
+version does not match. When `StorageStoreOptions.ExclusiveProcessAccess` is
+enabled, the root MUST be owner-only and the store MUST acquire an exclusive
+`flock` on `<root>/.exclusive.lock` that it retains until disposal. A second
+open MUST fail with `MS-STORAGE-0001` while that lock is held. The default
+continues to permit multiple processes to share a store.
 
 **Acceptance:** tests interrupt publication at each step and reopen the store;
-a mismatched backend record fails with an `MS-STORAGE` code.
+a mismatched backend record fails with an `MS-STORAGE` code. Exclusive mode
+rejects a root accessible by group or other users and rejects a second store
+open until the first store is disposed.
 
 **Security:** a crash cannot expose a partial snapshot or blob, and a second
-process cannot collect content that another process is using.
+process cannot collect content that another process is using. Exclusive mode
+limits access to the owner and one cooperating process; it does not prevent
+the owner from directly modifying store files outside Mauve.Storage.
 
 ### FEAT-21-004 - Backend selection and capability probing
 
@@ -209,14 +217,21 @@ ID, an incompatible existing key fails closed rather than replacing that
 snapshot; operators must remove it only after releasing its references and
 leases or use a fresh store. A container committed without verified unpack
 provenance MUST NOT be reused as though it had that provenance.
+Every successfully returned chain snapshot and its layer blob MUST be added
+to the caller's lease, including when a chain is reused. A missing blob or a
+blob whose size differs from its descriptor MUST fail with an `MS-STORAGE`
+code rather than return a cached chain.
 
 **Acceptance:** tests unpack crafted layers under both policies and compare
 the resulting trees, including whiteouts, opaque directories, and hard links.
 Cache regression tests cover policy and limit changes, forged diff IDs and
-legacy snapshots without provenance.
+legacy snapshots without provenance. Lease tests exercise garbage collection
+while cached layers are held and after release, and reject missing or
+wrong-sized blobs.
 
 **Security:** the caller decides how much image-controlled privilege reaches
-the filesystem; Mauve.Fleet uses `Strict`.
+the filesystem; Mauve.Fleet uses `Strict`. Leases prevent coordinated
+collection, not hostile modification of store contents.
 
 ### FEAT-21-011 - Path containment
 
@@ -239,14 +254,20 @@ media types) and treat eStargz and SOCI layers as plain gzip or zstd. When a
 diff ID is supplied and `VerifyDiffId` is set, the uncompressed digest MUST
 match before the snapshot is committed. zstd MUST use the pinned, statically
 linked libzstd with a bounded window.
+New unpacking MUST hash the compressed bytes as they are read, including any
+remaining bytes after decompression, and MUST match the descriptor's digest
+and size before committing the snapshot, even for an existing stored blob and
+when diff-ID verification is disabled.
 Reuse MUST NOT treat a different compressed descriptor as proof of the supplied
 diff ID.
 
 **Acceptance:** tests unpack each compression and reject a diff ID mismatch,
-an unknown media type, and an oversized zstd window.
+an unknown media type, an oversized zstd window, and same-sized stored blob
+tampering with SHA-256 and SHA-512 descriptors.
 
-**Security:** a layer whose content does not match the image configuration is
-never committed.
+**Security:** a newly unpacked layer whose consumed blob does not match its
+descriptor or whose content fails requested diff-ID verification is never
+committed. Cached snapshots still require a separately trusted store.
 
 ### FEAT-21-013 - Commit and diff export
 
