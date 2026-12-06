@@ -47,6 +47,20 @@ internal sealed class ContainedLayeredTreeReader(IReadOnlyList<Fd> layers, strin
             layers[result.Layer], result.Path, destination, maximumBytes, cancellationToken, expected: result.Metadata);
     }
 
+    public void ConsumeFileNoLinks(
+        string path, long maximumBytes, Action<Stream, long> consume, CancellationToken cancellationToken)
+    {
+        var result = Resolve(path, followFinalLink: false, new Budget(), noLinks: true) ??
+            throw new StorageException(StorageErrorCodes.NotFound, "the requested snapshot entry is missing");
+        if (!result.Metadata.IsRegular)
+        {
+            throw new StorageException(StorageErrorCodes.LayerRejected, "the requested snapshot entry is not a regular file");
+        }
+
+        ContainedTreeReader.ConsumeFileNoLinks(
+            layers[result.Layer], result.Path, maximumBytes, consume, cancellationToken, result.Metadata);
+    }
+
     public byte[] ReadFile(string path, int maximumBytes)
     {
         if (maximumBytes is < 0 or > 16 * 1024 * 1024)

@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using Mauve.Storage.Btrfs;
+using Mauve.Storage.Interop;
 using Mauve.Storage.Oci;
 using Mauve.Storage.Trees;
 
@@ -13,6 +15,211 @@ public sealed class PrivilegedStorageTests
 {
     private const long ImageBytes = 512L * 1024 * 1024; // mkfs.xfs requires more than 300 MB; the image is sparse.
     private const long QuotaBytes = 1024 * 1024;
+
+    [FeatureTheory("FEAT-21", "FEAT-21-034", Requires = StorageTestLane.Privileged)]
+    [InlineData(StorageBackendKind.Btrfs)]
+    [InlineData(StorageBackendKind.Reflink)]
+    public async Task Entry_pin_comparison_is_not_supported_on_btrfs(StorageBackendKind backend)
+    {
+        using var fileSystem = LoopbackFileSystem.Create("btrfs", ["mkfs.btrfs", "-q"], "");
+        var test = await TestStore.CreateAsync(fileSystem.MountPoint, backend).ConfigureAwait(false);
+        await using var testScope = test.ConfigureAwait(false);
+        var key = SnapshotKey.Create("entry-pin/committed");
+        var active = await test.Store.Snapshots.PrepareAsync(
+            SnapshotKey.Create("entry-pin/active"), null, null, test.Lease).ConfigureAwait(false);
+        await using (active.ConfigureAwait(false))
+        {
+            using (var writer = active.OpenWriter(SnapshotStoreTests.WriterOptions))
+            {
+                await SnapshotStoreTests.WriteAsync(writer, "file", "content").ConfigureAwait(false);
+                writer.Complete();
+            }
+
+            _ = await active.CommitAsync(key).ConfigureAwait(false);
+        }
+
+        var reader = await test.Store.Snapshots.OpenReaderAsync(key).ConfigureAwait(false);
+        await using var readerScope = reader.ConfigureAwait(false);
+        using var file = reader.OpenFileHandleNoLinks("file");
+        Assert.False(reader.SupportsPinnedEntryVerification);
+        Assert.Equal(StorageErrorCodes.Unsupported, Assert.Throws<StorageException>(
+            () => reader.VerifyPinnedEntry("file", file, SnapshotEntryType.RegularFile)).Code);
+    }
+
+    [FeatureTheory("FEAT-21", "FEAT-21-032", Requires = StorageTestLane.Privileged)]
+    [InlineData("ext4", StorageBackendKind.Overlay)]
+    [InlineData("btrfs", StorageBackendKind.Btrfs)]
+    public async Task Pinned_reader_rejects_another_filesystem_with_the_same_inode(string fileSystem, StorageBackendKind backend)
+    {
+        using var firstFileSystem = LoopbackFileSystem.Create(fileSystem, ["mkfs." + fileSystem, "-q"], "");
+        using var secondFileSystem = LoopbackFileSystem.Create(fileSystem, ["mkfs." + fileSystem, "-q"], "");
+        var first = await TestStore.CreateAsync(firstFileSystem.MountPoint, backend).ConfigureAwait(false);
+        await using var firstScope = first.ConfigureAwait(false);
+        var second = await TestStore.CreateAsync(secondFileSystem.MountPoint, backend).ConfigureAwait(false);
+        await using var secondScope = second.ConfigureAwait(false);
+        var key = SnapshotKey.Create("cross-filesystem/committed");
+        var firstId = await CommitAsync(first, key, "first").ConfigureAwait(false);
+        var secondId = await CommitAsync(second, key, "second").ConfigureAwait(false);
+        using var firstRoot = Fs.OpenDirectory(first.Store.Layout.Snapshots, firstId + "/" + StorageBackend.DataName);
+        using var secondRoot = Fs.OpenDirectory(second.Store.Layout.Snapshots, secondId + "/" + StorageBackend.DataName);
+        Assert.Equal(0, LibC.StatxAt(firstRoot.Value, string.Empty, LibC.AtEmptyPath, out var firstStat));
+        Assert.Equal(0, LibC.StatxAt(secondRoot.Value, string.Empty, LibC.AtEmptyPath, out var secondStat));
+        Assert.Equal(firstStat.Inode, secondStat.Inode);
+        Assert.NotEqual(
+            (firstStat.FileSystemMajor, firstStat.FileSystemMinor),
+            (secondStat.FileSystemMajor, secondStat.FileSystemMinor));
+        if (backend == StorageBackendKind.Btrfs)
+        {
+            Assert.Equal(BtrfsInterop.SubvolumeId(firstRoot), BtrfsInterop.SubvolumeId(secondRoot));
+        }
+
+        var reader = await first.Store.Snapshots.OpenReaderAsync(key).ConfigureAwait(false);
+        await using var readerScope = reader.ConfigureAwait(false);
+        var view = await first.Store.Snapshots.ViewAsync(
+            SnapshotKey.Create("cross-filesystem/view"), key, first.Lease).ConfigureAwait(false);
+        await using var viewScope = view.ConfigureAwait(false);
+        using var mount = view.OpenPinnedMountPlan();
+        var otherView = await second.Store.Snapshots.ViewAsync(
+            SnapshotKey.Create("cross-filesystem/view"), key, second.Lease).ConfigureAwait(false);
+        await using var otherViewScope = otherView.ConfigureAwait(false);
+        using var otherMount = otherView.OpenPinnedMountPlan();
+
+        reader.VerifyPinnedRoots(mount);
+        Assert.Equal(StorageErrorCodes.LayerRejected,
+            Assert.Throws<StorageException>(() => reader.VerifyPinnedRoots(otherMount)).Code);
+        Assert.Equal("first"u8.ToArray(), reader.ReadFile("file", 5));
+        reader.VerifyPinnedRoots(mount);
+
+        static async Task<string> CommitAsync(TestStore test, SnapshotKey committedKey, string content)
+        {
+            var active = await test.Store.Snapshots.PrepareAsync(
+                SnapshotKey.Create("cross-filesystem/active"), null, null, test.Lease).ConfigureAwait(false);
+            await using (active.ConfigureAwait(false))
+            {
+                using (var writer = active.OpenWriter(SnapshotStoreTests.WriterOptions))
+                {
+                    await SnapshotStoreTests.WriteAsync(writer, "file", content).ConfigureAwait(false);
+                    writer.Complete();
+                }
+
+                _ = await active.CommitAsync(committedKey).ConfigureAwait(false);
+                return active.Id;
+            }
+        }
+    }
+
+    [FeatureFact("FEAT-21", "FEAT-21-032", Requires = StorageTestLane.Privileged)]
+    public async Task Btrfs_pin_verification_distinguishes_subvolumes_with_the_same_inode()
+    {
+        using var fileSystem = LoopbackFileSystem.Create("btrfs", ["mkfs.btrfs", "-q"], "");
+        var test = await TestStore.CreateAsync(fileSystem.MountPoint, StorageBackendKind.Btrfs).ConfigureAwait(false);
+        await using var testScope = test.ConfigureAwait(false);
+        var key = SnapshotKey.Create("pin-check");
+        var id = await CommitAsync("pin-check-active", key, "content").ConfigureAwait(false);
+        var otherKey = SnapshotKey.Create("pin-check-other");
+        var otherId = await CommitAsync("pin-check-other-active", otherKey, "different").ConfigureAwait(false);
+        using var root = Fs.OpenDirectory(test.Store.Layout.Snapshots, id + "/" + StorageBackend.DataName);
+        using var otherRoot = Fs.OpenDirectory(test.Store.Layout.Snapshots, otherId + "/" + StorageBackend.DataName);
+        var rootStat = Fs.Fstat(root);
+        var otherStat = Fs.Fstat(otherRoot);
+        Assert.NotEqual(id, otherId);
+        Assert.Equal(rootStat.Inode, otherStat.Inode);
+        var rootSubvolumeId = BtrfsInterop.SubvolumeId(root);
+        var otherSubvolumeId = BtrfsInterop.SubvolumeId(otherRoot);
+        Assert.NotEqual(rootSubvolumeId, otherSubvolumeId);
+        Assert.False(BtrfsStorageBackend.SameSubvolumeRoot(rootStat, rootSubvolumeId, otherStat, otherSubvolumeId));
+        var sameFilesystemIdentity = otherStat with
+        {
+            FileSystemMajor = rootStat.FileSystemMajor,
+            FileSystemMinor = rootStat.FileSystemMinor,
+        };
+        Assert.False(BtrfsStorageBackend.SameSubvolumeRoot(
+            rootStat, rootSubvolumeId, sameFilesystemIdentity, otherSubvolumeId));
+        Assert.True(BtrfsStorageBackend.SameSubvolumeRoot(
+            rootStat, rootSubvolumeId, sameFilesystemIdentity, rootSubvolumeId));
+
+        var reader = await test.Store.Snapshots.OpenReaderAsync(key).ConfigureAwait(false);
+        await using var readerScope = reader.ConfigureAwait(false);
+        var view = await test.Store.Snapshots.ViewAsync(SnapshotKey.Create("pin-check-view"), key, test.Lease).ConfigureAwait(false);
+        await using var viewScope = view.ConfigureAwait(false);
+        using var mount = view.OpenPinnedMountPlan();
+        var otherView = await test.Store.Snapshots.ViewAsync(
+            SnapshotKey.Create("pin-check-other-view"), otherKey, test.Lease).ConfigureAwait(false);
+        await using var otherViewScope = otherView.ConfigureAwait(false);
+        using var otherMount = otherView.OpenPinnedMountPlan();
+        reader.VerifyPinnedRoots();
+        reader.VerifyPinnedRoots(mount);
+        Assert.Equal(StorageErrorCodes.LayerRejected,
+            Assert.Throws<StorageException>(() => reader.VerifyPinnedRoots(otherMount)).Code);
+
+        var snapshots = test.Store.Layout.Snapshots;
+        using var otherDirectory = Fs.OpenDirectory(test.Store.Layout.Snapshots, otherId);
+        var originalWritable = false;
+        var otherWritable = false;
+        try
+        {
+            BtrfsInterop.SetReadOnly(root, false);
+            originalWritable = true;
+            BtrfsInterop.SetReadOnly(otherRoot, false);
+            otherWritable = true;
+            Fs.Rename(snapshots, id, snapshots, "pin-check-original", 0);
+            Fs.Mkdir(snapshots, id, 0x1C0);
+            using var replacement = Fs.OpenDirectory(snapshots, id);
+            try
+            {
+                Fs.Rename(otherDirectory, StorageBackend.DataName, replacement, StorageBackend.DataName, 0);
+                try
+                {
+                    Assert.Equal(StorageErrorCodes.LayerRejected,
+                        Assert.Throws<StorageException>(() => reader.VerifyPinnedRoots()).Code);
+                    Assert.Equal(StorageErrorCodes.LayerRejected,
+                        Assert.Throws<StorageException>(() => reader.VerifyPinnedRoots(otherMount)).Code);
+                    Assert.Equal("content"u8.ToArray(), reader.ReadFile("file", 7));
+                }
+                finally
+                {
+                    Fs.Rename(replacement, StorageBackend.DataName, otherDirectory, StorageBackend.DataName, 0);
+                }
+            }
+            finally
+            {
+                _ = Fs.TryUnlink(snapshots, id, isDirectory: true);
+                Fs.Rename(snapshots, "pin-check-original", snapshots, id, 0);
+            }
+        }
+        finally
+        {
+            if (originalWritable)
+            {
+                BtrfsInterop.SetReadOnly(root, true);
+            }
+
+            if (otherWritable)
+            {
+                BtrfsInterop.SetReadOnly(otherRoot, true);
+            }
+        }
+
+        reader.VerifyPinnedRoots(mount);
+        Assert.Equal("content"u8.ToArray(), reader.ReadFile("file", 7));
+
+        async Task<string> CommitAsync(string activeKey, SnapshotKey committedKey, string content)
+        {
+            var active = await test.Store.Snapshots.PrepareAsync(
+                SnapshotKey.Create(activeKey), null, null, test.Lease).ConfigureAwait(false);
+            await using (active.ConfigureAwait(false))
+            {
+                using (var writer = active.OpenWriter(SnapshotStoreTests.WriterOptions))
+                {
+                    await SnapshotStoreTests.WriteAsync(writer, "file", content).ConfigureAwait(false);
+                    writer.Complete();
+                }
+
+                _ = await active.CommitAsync(committedKey).ConfigureAwait(false);
+                return active.Id;
+            }
+        }
+    }
 
     [FeatureFact("FEAT-21", "FEAT-21-021", Requires = StorageTestLane.Privileged)]
     public void Contained_reader_rejects_crossing_a_mount()
@@ -60,6 +267,84 @@ public sealed class PrivilegedStorageTests
         }
 
         Assert.Equal(QuotaBytes, (await container.GetUsageAsync().ConfigureAwait(false)).QuotaBytes);
+    }
+
+    [FeatureTheory("FEAT-21", "FEAT-21-003", Requires = StorageTestLane.Privileged)]
+    [InlineData((int)SnapshotStore.CommitPhase.BeforeMetadataWrite)]
+    [InlineData((int)SnapshotStore.CommitPhase.BeforeActiveSync)]
+    public async Task Failed_btrfs_commit_restores_a_released_active_snapshot_to_writable_state(int failurePhase)
+    {
+        using var fileSystem = LoopbackFileSystem.Create("btrfs", ["mkfs.btrfs", "-q"], "");
+        var test = await TestStore.CreateAsync(fileSystem.MountPoint, StorageBackendKind.Btrfs).ConfigureAwait(false);
+        await using var testScope = test.ConfigureAwait(false);
+        var activeKey = SnapshotKey.Create("active");
+        var committedKey = SnapshotKey.Create("committed");
+        var original = await test.Store.Snapshots.PrepareAsync(activeKey, null, null, test.Lease).ConfigureAwait(false);
+        original.Release();
+        await original.DisposeAsync().ConfigureAwait(false);
+        var reopened = await test.Store.Snapshots.OpenActiveAsync(activeKey, test.Lease).ConfigureAwait(false);
+        test.Store.Snapshots.CommitTestHook = phase =>
+        {
+            if ((int)phase == failurePhase)
+            {
+                throw new StorageException(StorageErrorCodes.IoFailed, "injected directory sync failure");
+            }
+        };
+
+        _ = await Assert.ThrowsAsync<StorageException>(async () =>
+            await reopened.CommitAsync(committedKey).ConfigureAwait(false)).ConfigureAwait(false);
+        test.Store.Snapshots.CommitTestHook = null;
+        await reopened.DisposeAsync().ConfigureAwait(false);
+
+        var retained = await test.Store.Snapshots.OpenActiveAsync(activeKey, test.Lease).ConfigureAwait(false);
+        await using (retained.ConfigureAwait(false))
+        {
+            using (var writer = retained.OpenWriter(SnapshotStoreTests.WriterOptions))
+            {
+                writer.CreateDirectory("restored", SnapshotStoreTests.Directory);
+                writer.Complete();
+            }
+
+            _ = await retained.CommitAsync(committedKey).ConfigureAwait(false);
+        }
+
+        Assert.NotNull(await test.Store.Snapshots.StatAsync(committedKey).ConfigureAwait(false));
+    }
+
+    [FeatureFact("FEAT-21", "FEAT-21-003", Requires = StorageTestLane.Privileged)]
+    public async Task Btrfs_commit_key_collision_keeps_released_active_snapshot_writable()
+    {
+        using var fileSystem = LoopbackFileSystem.Create("btrfs", ["mkfs.btrfs", "-q"], "");
+        var test = await TestStore.CreateAsync(fileSystem.MountPoint, StorageBackendKind.Btrfs).ConfigureAwait(false);
+        await using var testScope = test.ConfigureAwait(false);
+        var occupied = SnapshotKey.Create("occupied");
+        var first = await test.Store.Snapshots.PrepareAsync(SnapshotKey.Create("first"), null, null, test.Lease).ConfigureAwait(false);
+        await using (first.ConfigureAwait(false))
+        {
+            _ = await first.CommitAsync(occupied).ConfigureAwait(false);
+        }
+
+        var activeKey = SnapshotKey.Create("active");
+        var original = await test.Store.Snapshots.PrepareAsync(activeKey, null, null, test.Lease).ConfigureAwait(false);
+        original.Release();
+        await original.DisposeAsync().ConfigureAwait(false);
+        var reopened = await test.Store.Snapshots.OpenActiveAsync(activeKey, test.Lease).ConfigureAwait(false);
+        var failure = await Assert.ThrowsAsync<StorageException>(async () =>
+            await reopened.CommitAsync(occupied).ConfigureAwait(false)).ConfigureAwait(false);
+        Assert.Equal(StorageErrorCodes.AlreadyExists, failure.Code);
+        await reopened.DisposeAsync().ConfigureAwait(false);
+
+        var retained = await test.Store.Snapshots.OpenActiveAsync(activeKey, test.Lease).ConfigureAwait(false);
+        await using (retained.ConfigureAwait(false))
+        {
+            using (var writer = retained.OpenWriter(SnapshotStoreTests.WriterOptions))
+            {
+                writer.CreateDirectory("restored", SnapshotStoreTests.Directory);
+                writer.Complete();
+            }
+
+            _ = await retained.CommitAsync(SnapshotKey.Create("replacement")).ConfigureAwait(false);
+        }
     }
 
     [FeatureFact("FEAT-21", "FEAT-21-015", Requires = StorageTestLane.Privileged)]

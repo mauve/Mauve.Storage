@@ -66,6 +66,25 @@ internal sealed class BtrfsStorageBackend(BackendContext context, StorageCapabil
 
     public override TreeFormat Format => TreeFormat.Full;
 
+    internal override bool SameDirectory(Fd first, Fd second)
+    {
+        var firstStat = Fs.Fstat(first);
+        var secondStat = Fs.Fstat(second);
+        if (firstStat.Inode == 256 || secondStat.Inode == 256)
+        {
+            return firstStat.Inode == 256 && secondStat.Inode == 256 &&
+                SameSubvolumeRoot(firstStat, BtrfsInterop.SubvolumeId(first),
+                    secondStat, BtrfsInterop.SubvolumeId(second));
+        }
+
+        return firstStat.SameFile(secondStat);
+    }
+
+    internal static bool SameSubvolumeRoot(
+        FsStat first, ulong firstSubvolumeId, FsStat second, ulong secondSubvolumeId) =>
+        first.SameFile(second) &&
+        first.Inode == 256 && second.Inode == 256 && firstSubvolumeId == secondSubvolumeId;
+
     public override void CreateEmpty(Fd snapshotDirectory, long? quotaBytes)
     {
         BtrfsInterop.CreateSubvolume(snapshotDirectory, DataName);
@@ -91,6 +110,17 @@ internal sealed class BtrfsStorageBackend(BackendContext context, StorageCapabil
 
         using var data = Fs.OpenDirectory(snapshotDirectory, DataName);
         BtrfsInterop.SetReadOnly(data, true);
+    }
+
+    public override void RollbackCommit(Fd snapshotDirectory)
+    {
+        if (Context.Options.Immutability != LayerImmutability.Enforced)
+        {
+            return;
+        }
+
+        using var data = Fs.OpenDirectory(snapshotDirectory, DataName);
+        BtrfsInterop.SetReadOnly(data, false);
     }
 
     public override void Remove(Fd snapshots, string id, CancellationToken cancellationToken)

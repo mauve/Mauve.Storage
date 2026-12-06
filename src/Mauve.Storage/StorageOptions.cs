@@ -76,6 +76,15 @@ public enum StorageIdentity
     /// overlay whiteouts, quotas, and convenience mounts fail closed, and overlay uses <c>user.overlay.*</c> xattrs.
     /// </summary>
     Rootless = 1,
+
+    /// <summary>
+    /// The caller is uid 0 inside a non-initial user namespace whose id map includes subordinate ranges
+    /// (for example a prepared shell entered through newuidmap). Ownership is preserved and translated
+    /// through that mapping, overlay uses <c>user.overlay.*</c> xattrs, and device nodes other than overlay
+    /// whiteouts, quotas, and convenience mounts fail closed. The mapping is recorded in the store and a
+    /// store can be reopened only under the same mapping.
+    /// </summary>
+    MappedRootless = 2,
 }
 
 /// <summary>Free-space and size targets for least-recently-used eviction.</summary>

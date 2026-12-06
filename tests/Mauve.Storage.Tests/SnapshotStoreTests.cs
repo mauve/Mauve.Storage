@@ -5,12 +5,212 @@ public sealed class SnapshotStoreTests
 {
     internal static SnapshotWriterOptions WriterOptions => new()
     {
-        Ownership = StorageTestEnvironment.UseRootStorageIdentity ? OwnershipMode.Preserve : OwnershipMode.Squash,
+        Ownership = StorageTestEnvironment.PreservesOwnership ? OwnershipMode.Preserve : OwnershipMode.Squash,
     };
 
     internal static FileMetadata Directory => new() { Mode = 0x1ED };
 
     internal static FileMetadata File => new() { Mode = 0x1A4, ModifiedTime = DateTimeOffset.FromUnixTimeSeconds(1_700_000_000) };
+
+    [FeatureTheory("FEAT-21", "FEAT-21-003")]
+    [InlineData((int)SnapshotStore.CommitPhase.BeforeMetadataWrite, StorageBackendKind.Reflink)]
+    [InlineData((int)SnapshotStore.CommitPhase.BeforeActiveSync, StorageBackendKind.Reflink)]
+    [InlineData((int)SnapshotStore.CommitPhase.BeforeCommittedSync, StorageBackendKind.Reflink)]
+    [InlineData((int)SnapshotStore.CommitPhase.BeforeMetadataWrite, StorageBackendKind.Overlay)]
+    [InlineData((int)SnapshotStore.CommitPhase.BeforeActiveSync, StorageBackendKind.Overlay)]
+    [InlineData((int)SnapshotStore.CommitPhase.BeforeCommittedSync, StorageBackendKind.Overlay)]
+    public async Task Failed_commit_directory_sync_does_not_leave_a_dangling_published_name(int failedSync, StorageBackendKind backend)
+    {
+        var test = await TestStore.CreateAsync(backend).ConfigureAwait(false);
+        await using var testScope = test.ConfigureAwait(false);
+        var activeKey = SnapshotKey.Create("active");
+        var committedKey = SnapshotKey.Create("committed");
+        var snapshot = await test.Store.Snapshots.PrepareAsync(activeKey, null, null, test.Lease).ConfigureAwait(false);
+        test.Store.Snapshots.CommitTestHook = phase =>
+        {
+            if ((int)phase == failedSync)
+            {
+                throw new StorageException(StorageErrorCodes.IoFailed, "injected directory sync failure");
+            }
+        };
+
+        var failure = await Assert.ThrowsAsync<StorageException>(async () =>
+            await snapshot.CommitAsync(committedKey).ConfigureAwait(false)).ConfigureAwait(false);
+        Assert.Equal(StorageErrorCodes.IoFailed, failure.Code);
+        _ = Assert.Throws<InvalidOperationException>(() => snapshot.OpenWriter());
+        test.Store.Snapshots.CommitTestHook = null;
+        await snapshot.DisposeAsync().ConfigureAwait(false);
+
+        Assert.Null(await test.Store.Snapshots.StatAsync(activeKey).ConfigureAwait(false));
+        Assert.Null(await test.Store.Snapshots.StatAsync(committedKey).ConfigureAwait(false));
+        var replacement = await test.Store.Snapshots.PrepareAsync(committedKey, null, null, test.Lease).ConfigureAwait(false);
+        await replacement.DisposeAsync().ConfigureAwait(false);
+    }
+
+    [FeatureTheory("FEAT-21", "FEAT-21-003")]
+    [InlineData((int)SnapshotStore.CommitPhase.BeforeRollbackRename, StorageBackendKind.Reflink)]
+    [InlineData((int)SnapshotStore.CommitPhase.BeforeRollbackSync, StorageBackendKind.Reflink)]
+    [InlineData((int)SnapshotStore.CommitPhase.BeforeRollbackRename, StorageBackendKind.Overlay)]
+    [InlineData((int)SnapshotStore.CommitPhase.BeforeRollbackSync, StorageBackendKind.Overlay)]
+    public async Task Unverifiable_commit_rollback_retains_the_snapshot(int failedRollback, StorageBackendKind backend)
+    {
+        var test = await TestStore.CreateAsync(backend).ConfigureAwait(false);
+        await using var testScope = test.ConfigureAwait(false);
+        var activeKey = SnapshotKey.Create("active");
+        var committedKey = SnapshotKey.Create("committed");
+        var snapshot = await test.Store.Snapshots.PrepareAsync(activeKey, null, null, test.Lease).ConfigureAwait(false);
+        test.Store.Snapshots.CommitTestHook = phase =>
+        {
+            if (phase == SnapshotStore.CommitPhase.BeforeActiveSync || (int)phase == failedRollback)
+            {
+                throw new StorageException(StorageErrorCodes.IoFailed, "injected directory sync failure");
+            }
+        };
+
+        var failure = await Assert.ThrowsAsync<StorageException>(async () =>
+            await snapshot.CommitAsync(committedKey).ConfigureAwait(false)).ConfigureAwait(false);
+        Assert.Equal(StorageErrorCodes.IoFailed, failure.Code);
+        var causes = Assert.IsType<AggregateException>(failure.InnerException);
+        Assert.Equal(2, causes.InnerExceptions.Count);
+        _ = Assert.Throws<InvalidOperationException>(() => snapshot.OpenWriter());
+        test.Store.Snapshots.CommitTestHook = null;
+        await snapshot.DisposeAsync().ConfigureAwait(false);
+
+        var retainedKey = failedRollback == (int)SnapshotStore.CommitPhase.BeforeRollbackRename ? committedKey : activeKey;
+        var retained = await test.Store.Snapshots.StatAsync(retainedKey).ConfigureAwait(false);
+        Assert.NotNull(retained);
+        Assert.Equal(failedRollback == (int)SnapshotStore.CommitPhase.BeforeRollbackRename
+            ? SnapshotKind.Committed : SnapshotKind.Active, retained.Kind);
+        await test.Store.Snapshots.RemoveAsync(retainedKey, test.Lease).ConfigureAwait(false);
+    }
+
+    [FeatureFact("FEAT-21", "FEAT-21-003")]
+    public async Task Failed_commit_preserves_a_reopened_active_snapshot()
+    {
+        var test = await TestStore.CreateAsync().ConfigureAwait(false);
+        await using var testScope = test.ConfigureAwait(false);
+        var activeKey = SnapshotKey.Create("active");
+        var committedKey = SnapshotKey.Create("committed");
+        var original = await test.Store.Snapshots.PrepareAsync(activeKey, null, null, test.Lease).ConfigureAwait(false);
+        original.Release();
+        await original.DisposeAsync().ConfigureAwait(false);
+        var reopened = await test.Store.Snapshots.OpenActiveAsync(activeKey, test.Lease).ConfigureAwait(false);
+        test.Store.Snapshots.CommitTestHook = phase =>
+        {
+            if (phase == SnapshotStore.CommitPhase.BeforeActiveSync)
+            {
+                throw new StorageException(StorageErrorCodes.IoFailed, "injected directory sync failure");
+            }
+        };
+
+        _ = await Assert.ThrowsAsync<StorageException>(async () =>
+            await reopened.CommitAsync(committedKey).ConfigureAwait(false)).ConfigureAwait(false);
+        test.Store.Snapshots.CommitTestHook = null;
+        await reopened.DisposeAsync().ConfigureAwait(false);
+
+        Assert.NotNull(await test.Store.Snapshots.StatAsync(activeKey).ConfigureAwait(false));
+        Assert.Null(await test.Store.Snapshots.StatAsync(committedKey).ConfigureAwait(false));
+        await test.Store.Snapshots.RemoveAsync(activeKey, test.Lease).ConfigureAwait(false);
+    }
+
+    [FeatureTheory("FEAT-21", "FEAT-21-003")]
+    [InlineData("stat")]
+    [InlineData("list")]
+    [InlineData("diff")]
+    [InlineData("active")]
+    public async Task Snapshot_lookups_wait_until_commit_publication_is_durable(string operation)
+    {
+        var test = await TestStore.CreateAsync().ConfigureAwait(false);
+        await using var testScope = test.ConfigureAwait(false);
+        var activeKey = SnapshotKey.Create("active");
+        var committedKey = SnapshotKey.Create("committed");
+        var snapshot = await test.Store.Snapshots.PrepareAsync(activeKey, null, null, test.Lease).ConfigureAwait(false);
+        await using var snapshotScope = snapshot.ConfigureAwait(false);
+        using var resumeCommit = new ManualResetEventSlim();
+        var renamed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        test.Store.Snapshots.CommitTestHook = phase =>
+        {
+            if (phase == SnapshotStore.CommitPhase.BeforeActiveSync)
+            {
+                renamed.SetResult();
+                if (!resumeCommit.Wait(TimeSpan.FromSeconds(10)))
+                {
+                    throw new StorageException(StorageErrorCodes.IoFailed, "test commit rendezvous timed out");
+                }
+            }
+        };
+        var commit = Task.Run(async () => await snapshot.CommitAsync(committedKey).ConfigureAwait(false));
+        try
+        {
+            await renamed.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(false);
+            using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(250));
+            _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
+            {
+                switch (operation)
+                {
+                    case "stat":
+                        _ = await test.Store.Snapshots.StatAsync(committedKey, cancellation.Token).ConfigureAwait(false);
+                        break;
+                    case "list":
+                        await foreach (var _ in test.Store.Snapshots.ListAsync(cancellation.Token).ConfigureAwait(false))
+                        {
+                        }
+                        break;
+                    case "diff":
+                        using (await test.Store.Snapshots.OpenDiffAsync(committedKey, cancellation.Token).ConfigureAwait(false))
+                        {
+                        }
+                        break;
+                    case "active":
+                        await using (await test.Store.Snapshots.OpenActiveAsync(activeKey, test.Lease, cancellation.Token).ConfigureAwait(false))
+                        {
+                        }
+                        break;
+                    default:
+                        throw new InvalidOperationException("Unknown test operation.");
+                }
+            }).ConfigureAwait(false);
+        }
+        finally
+        {
+            resumeCommit.Set();
+            _ = await commit.ConfigureAwait(false);
+            test.Store.Snapshots.CommitTestHook = null;
+        }
+
+        Assert.NotNull(await test.Store.Snapshots.StatAsync(committedKey).ConfigureAwait(false));
+    }
+
+    [FeatureFact("FEAT-21", "FEAT-21-007")]
+    public void Test_store_cleanup_does_not_follow_directory_symlinks()
+    {
+        var fixture = TestStore.CreateDirectory();
+        var root = Path.Combine(fixture, "root");
+        var external = Path.Combine(fixture, "external", "nested");
+        try
+        {
+            _ = System.IO.Directory.CreateDirectory(root);
+            _ = System.IO.Directory.CreateDirectory(external);
+            var mode = UnixFileMode.UserRead | UnixFileMode.UserExecute;
+            System.IO.File.SetUnixFileMode(external, mode);
+            _ = System.IO.Directory.CreateSymbolicLink(Path.Combine(root, "cycle"), root);
+            _ = System.IO.Directory.CreateSymbolicLink(Path.Combine(root, "outside"), Path.GetDirectoryName(external)!);
+
+            TestStore.RemoveTree(root);
+
+            Assert.False(System.IO.Directory.Exists(root));
+            Assert.Equal(mode, System.IO.File.GetUnixFileMode(external));
+        }
+        finally
+        {
+            if (System.IO.Directory.Exists(root))
+            {
+                System.IO.Directory.Delete(root, recursive: true);
+            }
+
+            TestStore.RemoveTree(fixture);
+        }
+    }
 
     [FeatureFact("FEAT-21", "FEAT-21-014")]
     public async Task Protecting_a_committed_snapshot_waits_for_the_names_lock_and_cancellation_does_not_protect_it()

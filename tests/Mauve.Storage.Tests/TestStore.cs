@@ -23,7 +23,10 @@ internal sealed class TestStore : IAsyncDisposable
 
     public Lease Lease { get; }
 
-    public static StorageIdentity CurrentIdentity => StorageTestEnvironment.UseRootStorageIdentity ? StorageIdentity.Root : StorageIdentity.Rootless;
+    public static StorageIdentity CurrentIdentity =>
+        StorageTestEnvironment.UseRootStorageIdentity ? StorageIdentity.Root
+        : StorageTestEnvironment.MappedLane ? StorageIdentity.MappedRootless
+        : StorageIdentity.Rootless;
 
     public static IReadOnlyList<StorageBackendFactory> AllFactories { get; } =
         [BtrfsBackend.Factory, ReflinkBackend.Factory, OverlayBackend.Factory];
@@ -80,12 +83,10 @@ internal sealed class TestStore : IAsyncDisposable
             return;
         }
 
-        foreach (var directory in System.IO.Directory.EnumerateDirectories(path, "*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = 0 }))
+        foreach (var directory in System.IO.Directory.EnumerateDirectories(
+            path, "*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint }))
         {
-            if (!File.GetAttributes(directory).HasFlag(FileAttributes.ReparsePoint))
-            {
-                File.SetUnixFileMode(directory, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-            }
+            File.SetUnixFileMode(directory, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         }
 
         System.IO.Directory.Delete(path, recursive: true);

@@ -1,7 +1,101 @@
+using Mauve.Sandbox;
+
 namespace Mauve.Storage.Tests;
 
 public sealed class PinnedSnapshotMountPlanTests
 {
+    [FeatureTheory("FEAT-21", "FEAT-21-024")]
+    [InlineData(StorageBackendKind.Reflink)]
+    [InlineData(StorageBackendKind.Overlay)]
+    public async Task Committed_view_plan_is_read_only_and_disposable(StorageBackendKind backend)
+    {
+        var test = await TestStore.CreateAsync(backend).ConfigureAwait(false);
+        await using var testScope = test.ConfigureAwait(false);
+        var key = SnapshotKey.Create("pinned/committed");
+        var active = await test.Store.Snapshots.PrepareAsync(
+            SnapshotKey.Create("pinned/active"), null, null, test.Lease).ConfigureAwait(false);
+        await using (active.ConfigureAwait(false))
+        {
+            _ = await active.CommitAsync(key).ConfigureAwait(false);
+        }
+
+        var view = await test.Store.Snapshots.ViewAsync(
+            SnapshotKey.Create("pinned/view"), key, test.Lease).ConfigureAwait(false);
+        await using var viewScope = view.ConfigureAwait(false);
+        var plan = view.OpenPinnedMountPlan(new MountPlanOptions { ReadOnly = false, NoExecute = true });
+        Assert.Equal(MountPlanKind.Bind, plan.Plan.Kind);
+        Assert.Equal(SandboxMountOptions.ReadOnly | SandboxMountOptions.NoSetUid |
+            SandboxMountOptions.NoDevices | SandboxMountOptions.NoExecute, plan.Options);
+        _ = plan.ToSandboxMount("/workspace");
+        plan.Dispose();
+        _ = Assert.Throws<ObjectDisposedException>(() => plan.Options);
+        _ = Assert.Throws<ObjectDisposedException>(() => plan.ToSandboxMount("/workspace"));
+        await view.DisposeAsync().ConfigureAwait(false);
+        _ = Assert.Throws<ObjectDisposedException>(() => view.OpenPinnedMountPlan());
+    }
+
+    [FeatureFact("FEAT-21", "FEAT-21-024")]
+    public async Task Committed_overlay_view_pins_ordered_lowers_and_rejects_malformed_plans()
+    {
+        var test = await TestStore.CreateAsync(StorageBackendKind.Overlay).ConfigureAwait(false);
+        await using var testScope = test.ConfigureAwait(false);
+        var parentKey = SnapshotKey.Create("pinned/view-parent");
+        var parent = await test.Store.Snapshots.PrepareAsync(
+            SnapshotKey.Create("pinned/view-parent-active"), null, null, test.Lease).ConfigureAwait(false);
+        await using (parent.ConfigureAwait(false))
+        {
+            _ = await parent.CommitAsync(parentKey).ConfigureAwait(false);
+        }
+
+        var childKey = SnapshotKey.Create("pinned/view-child");
+        var child = await test.Store.Snapshots.PrepareAsync(
+            SnapshotKey.Create("pinned/view-child-active"), parentKey, null, test.Lease).ConfigureAwait(false);
+        await using (child.ConfigureAwait(false))
+        {
+            _ = await child.CommitAsync(childKey).ConfigureAwait(false);
+        }
+
+        var view = await test.Store.Snapshots.ViewAsync(
+            SnapshotKey.Create("pinned/overlay-view"), childKey, test.Lease).ConfigureAwait(false);
+        await using var viewScope = view.ConfigureAwait(false);
+        var chain = test.Store.Snapshots.BuildChain(view.Id, includeSelf: false);
+        var plan = view.GetMountPlan(new MountPlanOptions { NoExecute = true });
+        if (plan.Parameters.Any(parameter => parameter.Key == "lowerdir"))
+        {
+            Assert.Equal(StorageErrorCodes.Unsupported, Assert.Throws<StorageException>(
+                () => view.OpenPinnedMountPlan()).Code);
+            return;
+        }
+
+        using (var pinned = view.OpenPinnedMountPlan(new MountPlanOptions { ReadOnly = false, NoExecute = true }))
+        {
+            Assert.True(pinned.Plan.ReadOnly);
+            Assert.True(pinned.Plan.NoExecute);
+            _ = pinned.ToSandboxMount("/workspace");
+        }
+
+        KeyValuePair<string, string?>[][] variants =
+        [
+            [.. plan.Parameters.Skip(1)],
+            [.. plan.Parameters.Reverse()],
+            [.. plan.Parameters, new("upperdir", chain.Entries[0].DataPath)],
+            [.. plan.Parameters, new("lowerdir+", "/other")],
+        ];
+        foreach (var parameters in variants)
+        {
+            var invalid = MountPlan.FileSystem("overlay", "overlay", parameters, new MountPlanOptions { ReadOnly = true });
+            Assert.Equal(StorageErrorCodes.Unsupported, Assert.Throws<StorageException>(
+                () => PinnedSnapshotMountPlan.Create(test.Store, chain, invalid, writable: false)).Code);
+        }
+
+        var writable = MountPlan.FileSystem("overlay", "overlay", plan.Parameters, MountPlanOptions.Default);
+        Assert.Equal(StorageErrorCodes.Unsupported, Assert.Throws<StorageException>(
+            () => PinnedSnapshotMountPlan.Create(test.Store, chain, writable, writable: false)).Code);
+        var overLimit = new SnapshotChain([.. Enumerable.Repeat(chain.Entries[0], 61)]);
+        Assert.Equal(StorageErrorCodes.Unsupported, Assert.Throws<StorageException>(
+            () => PinnedSnapshotMountPlan.Create(test.Store, overLimit, plan, writable: false)).Code);
+    }
+
     [FeatureFact("FEAT-21", "FEAT-21-024")]
     public async Task Full_tree_plan_is_disposable_and_rejects_use_after_disposal()
     {
@@ -69,11 +163,11 @@ public sealed class PinnedSnapshotMountPlanTests
         {
             var invalid = MountPlan.FileSystem("overlay", "overlay", parameters, MountPlanOptions.Default);
             Assert.Equal(StorageErrorCodes.Unsupported, Assert.Throws<StorageException>(
-                () => PinnedSnapshotMountPlan.Create(test.Store, chain, invalid)).Code);
+                () => PinnedSnapshotMountPlan.Create(test.Store, chain, invalid, writable: true)).Code);
         }
 
         var overLimit = new SnapshotChain([.. Enumerable.Repeat(chain.Entries[0], 60)]);
         Assert.Equal(StorageErrorCodes.Unsupported, Assert.Throws<StorageException>(
-            () => PinnedSnapshotMountPlan.Create(test.Store, overLimit, plan)).Code);
+            () => PinnedSnapshotMountPlan.Create(test.Store, overLimit, plan, writable: true)).Code);
     }
 }

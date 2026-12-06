@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
 using Mauve.Storage.Interop;
+using Microsoft.Win32.SafeHandles;
 
 namespace Mauve.Storage.Trees;
 
@@ -217,6 +218,127 @@ internal static unsafe class ContainedTreeReader
         finally
         {
             ArrayPool<byte>.Shared.Return(buffer, clearArray: true);
+        }
+    }
+
+    public static void ConsumeFileNoLinks(
+        Fd root, string path, long maximumBytes, Action<Stream, long> consume, CancellationToken cancellationToken,
+        FsStat? expected = null)
+    {
+        ArgumentNullException.ThrowIfNull(consume);
+        ValidatePath(path);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (maximumBytes is < 0 or > MaximumStreamedFileBytes)
+        {
+            throw new StorageException(StorageErrorCodes.LimitExceeded, "the requested read limit is invalid");
+        }
+
+        using var entry = OpenNoLinks(root, path) ??
+            throw new StorageException(StorageErrorCodes.NotFound, "the requested tree entry is missing");
+        var before = VerifiedStat(entry);
+        if (expected is { } selected && !SameMetadata(selected, before.Metadata))
+        {
+            throw new StorageException(StorageErrorCodes.IoFailed, "the selected snapshot entry changed before reading");
+        }
+
+        if (!before.Metadata.IsRegular)
+        {
+            throw new StorageException(StorageErrorCodes.LayerRejected, "the requested tree entry is not a regular file");
+        }
+
+        if (before.Metadata.Size > maximumBytes)
+        {
+            throw new StorageException(StorageErrorCodes.LimitExceeded, "the requested file exceeds the read limit");
+        }
+
+        using var readable = OpenPinnedNoLinksContent(entry, 0, before, "/proc/self/fd");
+        using var bounded = new ConsumedReadStream(readable, before.Metadata.Size, cancellationToken);
+        consume(bounded, before.Metadata.Size);
+        cancellationToken.ThrowIfCancellationRequested();
+        Span<byte> extra = stackalloc byte[1];
+        if (bounded.Position != before.Metadata.Size || ReadPinned(readable, extra, cancellationToken) != 0)
+        {
+            throw new StorageException(StorageErrorCodes.IoFailed, "the pinned file was not consumed exactly");
+        }
+
+        var after = VerifiedStat(readable);
+        var pinned = VerifiedStat(entry);
+        if (!SameIdentity(before, after) || !SameIdentity(before, pinned) ||
+            !SameMetadata(before.Metadata, after.Metadata) || !SameMetadata(before.Metadata, pinned.Metadata))
+        {
+            throw new StorageException(StorageErrorCodes.IoFailed, "the pinned file changed while reading");
+        }
+    }
+
+    private static int ReadPinned(Fd source, Span<byte> buffer, CancellationToken cancellationToken)
+    {
+        nint count;
+        do
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            fixed (byte* pointer = buffer)
+            {
+                count = LibC.Read(source.Value, pointer, (nuint)buffer.Length);
+            }
+        }
+        while (count < 0 && Marshal.GetLastPInvokeError() == LibC.Eintr);
+
+        return count < 0 ? throw Fs.LastError("read pinned file", string.Empty) : (int)count;
+    }
+
+    private sealed class ConsumedReadStream(Fd source, long length, CancellationToken cancellationToken) : Stream
+    {
+        private long _position;
+        private bool _disposed;
+
+        public override bool CanRead => !_disposed;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => length;
+        public override long Position
+        {
+            get => _position;
+            set => throw new NotSupportedException();
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => Read(buffer.AsSpan(offset, count));
+
+        public override int Read(Span<byte> buffer)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (buffer.IsEmpty || _position == length)
+            {
+                return 0;
+            }
+
+            var count = ReadPinned(source,
+                buffer[..(int)Math.Min(Math.Min(buffer.Length, 64 * 1024), length - _position)], cancellationToken);
+            if (count == 0)
+            {
+                throw new StorageException(StorageErrorCodes.IoFailed, "the pinned file ended while reading");
+            }
+
+            _position += count;
+            cancellationToken.ThrowIfCancellationRequested();
+            return count;
+        }
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return ValueTask.FromResult(Read(buffer.Span));
+        }
+
+        public override void Flush() => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        protected override void Dispose(bool disposing)
+        {
+            _disposed = true;
+            base.Dispose(disposing);
         }
     }
 
@@ -453,6 +575,48 @@ internal static unsafe class ContainedTreeReader
         }
     }
 
+    internal static Fd OpenPinnedEntryNoLinks(Fd root, string path, bool directory)
+    {
+        ValidatePath(path);
+        var entry = OpenNoLinks(root, path) ??
+            throw new StorageException(StorageErrorCodes.NotFound, "the requested tree entry is missing");
+        try
+        {
+            var metadata = VerifiedStat(entry).Metadata;
+            if (directory ? !metadata.IsDirectory : !metadata.IsRegular)
+            {
+                throw new StorageException(StorageErrorCodes.LayerRejected, "the requested tree entry has the wrong type");
+            }
+
+            var result = entry;
+            entry = null;
+            return result;
+        }
+        finally
+        {
+            entry?.Dispose();
+        }
+    }
+
+    internal static bool MatchesPinnedEntry(Fd entry, SafeFileHandle pinned)
+    {
+        var acquired = false;
+        try
+        {
+            pinned.DangerousAddRef(ref acquired);
+            var expected = VerifiedStat(entry.Value);
+            var actual = VerifiedStat(pinned.DangerousGetHandle().ToInt32());
+            return SameIdentity(expected, actual) && SameMetadata(expected.Metadata, actual.Metadata);
+        }
+        finally
+        {
+            if (acquired)
+            {
+                pinned.DangerousRelease();
+            }
+        }
+    }
+
     private static Fd? OpenNoLinks(Fd root, string path)
     {
         var descriptor = LibC.OpenAt2(root.Value, path.Length == 0 ? "." : path,
@@ -531,9 +695,12 @@ internal static unsafe class ContainedTreeReader
         }
     }
 
-    private static (FsStat Metadata, uint FileSystemMajor, uint FileSystemMinor) VerifiedStat(Fd descriptor)
+    private static (FsStat Metadata, uint FileSystemMajor, uint FileSystemMinor) VerifiedStat(Fd descriptor) =>
+        VerifiedStat(descriptor.Value);
+
+    private static (FsStat Metadata, uint FileSystemMajor, uint FileSystemMinor) VerifiedStat(int descriptor)
     {
-        if (LibC.StatxAt(descriptor.Value, string.Empty, LibC.AtEmptyPath, out var raw) != 0)
+        if (LibC.StatxAt(descriptor, string.Empty, LibC.AtEmptyPath, out var raw) != 0)
         {
             throw Fs.LastError("stat pinned file", string.Empty);
         }
@@ -544,9 +711,10 @@ internal static unsafe class ContainedTreeReader
         }
 
         return (new FsStat(
-            raw.Mode, raw.UserId, raw.GroupId, (long)raw.Size, raw.Inode, raw.LinkCount,
+            raw.Mask, raw.Mode, raw.UserId, raw.GroupId, (long)raw.Size, raw.Inode, raw.LinkCount,
             raw.ModifyTime.Seconds, raw.ModifyTime.Nanoseconds, raw.AccessTime.Seconds, raw.AccessTime.Nanoseconds,
-            raw.DeviceMajor, raw.DeviceMinor, raw.Blocks, raw.ChangeTime.Seconds, raw.ChangeTime.Nanoseconds),
+            raw.DeviceMajor, raw.DeviceMinor, raw.FileSystemMajor, raw.FileSystemMinor,
+            raw.Blocks, raw.ChangeTime.Seconds, raw.ChangeTime.Nanoseconds),
             raw.FileSystemMajor, raw.FileSystemMinor);
     }
 

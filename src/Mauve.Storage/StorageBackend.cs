@@ -40,7 +40,9 @@ internal sealed class BackendContext(Fd root, string rootPath, StorageStoreOptio
 
     public StorageStoreOptions Options { get; } = options;
 
-    public bool Rootless => Options.Identity == StorageIdentity.Rootless;
+    public bool Rootless => Options.Identity is StorageIdentity.Rootless or StorageIdentity.MappedRootless;
+
+    public bool MappedOwnership => Options.Identity == StorageIdentity.MappedRootless;
 
     public ILogger Logger { get; } = logger;
 }
@@ -71,6 +73,9 @@ internal abstract class StorageBackend(BackendContext context, StorageCapabiliti
 
     public virtual int MaximumChainDepth => 4096;
 
+    internal virtual bool SameDirectory(Fd first, Fd second) =>
+        Fs.Fstat(first).SameFile(Fs.Fstat(second));
+
     /// <summary>Creates an empty writable tree limited to <paramref name="quotaBytes"/> when set.</summary>
     /// <remarks>Backends apply the quota before populating the tree so that no entry escapes it.</remarks>
     public abstract void CreateEmpty(Fd snapshotDirectory, long? quotaBytes);
@@ -80,6 +85,11 @@ internal abstract class StorageBackend(BackendContext context, StorageCapabiliti
 
     /// <summary>Makes a writable tree immutable (subject to <see cref="LayerImmutability"/>).</summary>
     public abstract void Commit(Fd snapshotDirectory);
+
+    /// <summary>Restores a tree after an unpublished or durably rolled-back commit.</summary>
+    public virtual void RollbackCommit(Fd snapshotDirectory)
+    {
+    }
 
     /// <summary>Removes the snapshot directory <paramref name="id"/> from <paramref name="snapshots"/>.</summary>
     public virtual void Remove(Fd snapshots, string id, CancellationToken cancellationToken) =>

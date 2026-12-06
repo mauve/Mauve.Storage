@@ -2,6 +2,274 @@ namespace Mauve.Storage.Tests;
 
 public sealed class SnapshotReaderTests
 {
+    [FeatureFact("FEAT-21", "FEAT-21-032")]
+    public async Task Pinned_identity_rejects_an_unavailable_inode()
+    {
+        var test = await TestStore.CreateAsync(StorageBackendKind.Reflink).ConfigureAwait(false);
+        await using var testScope = test.ConfigureAwait(false);
+        var identity = Trees.Fs.Fstat(test.Store.Layout.Root);
+        var incomplete = identity with { Mask = identity.Mask & ~Interop.LibC.StatxInode };
+
+        Assert.True(identity.SameFile(identity));
+        Assert.False(identity.SameFile(incomplete));
+        Assert.False(incomplete.SameFile(identity));
+        var subvolumeIdentity = identity with { Inode = 256 };
+        Assert.False(Btrfs.BtrfsStorageBackend.SameSubvolumeRoot(
+            subvolumeIdentity, 1, subvolumeIdentity with { Mask = incomplete.Mask }, 1));
+        Assert.False(Btrfs.BtrfsStorageBackend.SameSubvolumeRoot(
+            subvolumeIdentity, 1,
+            subvolumeIdentity with { FileSystemMinor = subvolumeIdentity.FileSystemMinor ^ 1 }, 1));
+    }
+
+    [FeatureFact("FEAT-21", "FEAT-21-033")]
+    public async Task Pinned_reader_rejects_replaced_store_root_path_and_recovers_after_restoration()
+    {
+        var test = await TestStore.CreateAsync(StorageBackendKind.Reflink).ConfigureAwait(false);
+        await using var testScope = test.ConfigureAwait(false);
+        var key = SnapshotKey.Create("root-pin/committed");
+        var active = await test.Store.Snapshots.PrepareAsync(
+            SnapshotKey.Create("root-pin/active"), null, null, test.Lease).ConfigureAwait(false);
+        await using (active.ConfigureAwait(false))
+        {
+            using (var writer = active.OpenWriter(SnapshotStoreTests.WriterOptions))
+            {
+                await SnapshotStoreTests.WriteAsync(writer, "file", "content").ConfigureAwait(false);
+                writer.Complete();
+            }
+
+            _ = await active.CommitAsync(key).ConfigureAwait(false);
+        }
+
+        var reader = await test.Store.Snapshots.OpenReaderAsync(key).ConfigureAwait(false);
+        await using var readerScope = reader.ConfigureAwait(false);
+        var root = test.Store.RootPath;
+        var moved = root + "-original";
+        Directory.Move(root, moved);
+        try
+        {
+            _ = Directory.CreateDirectory(root);
+            Assert.Equal(StorageErrorCodes.LayerRejected,
+                Assert.Throws<StorageException>(() => reader.VerifyPinnedRoots()).Code);
+            Assert.Equal("content"u8.ToArray(), reader.ReadFile("file", 7));
+        }
+        finally
+        {
+            Directory.Delete(root);
+            Directory.Move(moved, root);
+        }
+
+        reader.VerifyPinnedRoots();
+        Directory.Move(root, moved);
+        try
+        {
+            _ = Directory.CreateSymbolicLink(root, moved);
+            Assert.Equal(StorageErrorCodes.LayerRejected,
+                Assert.Throws<StorageException>(() => reader.VerifyPinnedRoots()).Code);
+            Assert.Equal("content"u8.ToArray(), reader.ReadFile("file", 7));
+        }
+        finally
+        {
+            File.Delete(root);
+            Directory.Move(moved, root);
+        }
+
+        reader.VerifyPinnedRoots();
+    }
+
+    [FeatureTheory("FEAT-21", "FEAT-21-032")]
+    [InlineData(StorageBackendKind.Reflink)]
+    [InlineData(StorageBackendKind.Overlay)]
+    public async Task Pinned_reader_rejects_replaced_snapshot_roots_and_committed_name(StorageBackendKind backend)
+    {
+        var test = await TestStore.CreateAsync(backend).ConfigureAwait(false);
+        await using var testScope = test.ConfigureAwait(false);
+        var parent = SnapshotKey.Create("pin-check/parent");
+        var child = SnapshotKey.Create("pin-check/child");
+        var parentId = await CommitAsync("pin-check/parent-active", parent, null).ConfigureAwait(false);
+        var childId = await CommitAsync("pin-check/child-active", child, parent).ConfigureAwait(false);
+        var reader = await test.Store.Snapshots.OpenReaderAsync(child).ConfigureAwait(false);
+        await using var readerScope = reader.ConfigureAwait(false);
+        var view = await test.Store.Snapshots.ViewAsync(
+            SnapshotKey.Create("pin-check/view"), child, test.Lease).ConfigureAwait(false);
+        await using var viewScope = view.ConfigureAwait(false);
+        using var mount = view.OpenPinnedMountPlan();
+        var otherView = await test.Store.Snapshots.ViewAsync(
+            SnapshotKey.Create("pin-check/other-view"), parent, test.Lease).ConfigureAwait(false);
+        await using var otherViewScope = otherView.ConfigureAwait(false);
+        using var otherMount = otherView.OpenPinnedMountPlan();
+        reader.VerifyPinnedRoots();
+        reader.VerifyPinnedRoots(mount);
+        Assert.Equal(StorageErrorCodes.LayerRejected,
+            Assert.Throws<StorageException>(() => reader.VerifyPinnedRoots(otherMount)).Code);
+
+        foreach (var id in backend == StorageBackendKind.Overlay ? (string[])[childId, parentId] : [childId])
+        {
+            VerifyReplacement(Path.Combine(test.Directory, "store", "snapshots", id, StorageBackend.DataName));
+        }
+
+        foreach (var path in (string[])["snapshots", "names", "names/committed"])
+        {
+            VerifyReplacement(Path.Combine(test.Directory, "store", path));
+        }
+
+        if (backend == StorageBackendKind.Overlay)
+        {
+            using var childDirectory = Trees.Fs.OpenDirectory(test.Store.Layout.Snapshots, childId);
+            Trees.Fs.Rename(childDirectory, SnapshotStore.ParentName, childDirectory, "parent-original", 0);
+            try
+            {
+                Assert.Equal(StorageErrorCodes.LayerRejected,
+                    Assert.Throws<StorageException>(() => reader.VerifyPinnedRoots()).Code);
+            }
+            finally
+            {
+                Trees.Fs.Rename(childDirectory, "parent-original", childDirectory, SnapshotStore.ParentName, 0);
+            }
+        }
+
+        var names = test.Store.Layout.Committed;
+        var name = child.Encode();
+        var savedName = name + "-original";
+        Trees.Fs.Rename(names, name, names, savedName, 0);
+        try
+        {
+            Trees.Fs.Symlink("../../snapshots/" + parentId, names, name);
+            Assert.Equal(StorageErrorCodes.LayerRejected,
+                Assert.Throws<StorageException>(() => reader.VerifyPinnedRoots()).Code);
+        }
+        finally
+        {
+            _ = Trees.Fs.TryUnlink(names, name);
+            Trees.Fs.Rename(names, savedName, names, name, 0);
+        }
+
+        reader.VerifyPinnedRoots();
+        using var cancellation = new CancellationTokenSource();
+        await cancellation.CancelAsync().ConfigureAwait(false);
+        _ = Assert.Throws<OperationCanceledException>(() => reader.VerifyPinnedRoots(cancellation.Token));
+        await reader.DisposeAsync().ConfigureAwait(false);
+        _ = Assert.Throws<ObjectDisposedException>(() => reader.VerifyPinnedRoots());
+        _ = Assert.Throws<ObjectDisposedException>(() => reader.VerifyPinnedRoots(mount));
+
+        void VerifyReplacement(string directory)
+        {
+            var original = directory + "-original";
+            Directory.Move(directory, original);
+            try
+            {
+                _ = Directory.CreateDirectory(directory);
+                try
+                {
+                    Assert.Equal(StorageErrorCodes.LayerRejected,
+                        Assert.Throws<StorageException>(() => reader.VerifyPinnedRoots()).Code);
+                }
+                finally
+                {
+                    Directory.Delete(directory);
+                }
+
+                _ = Directory.CreateSymbolicLink(directory, original);
+                try
+                {
+                    Assert.Equal(StorageErrorCodes.LayerRejected,
+                        Assert.Throws<StorageException>(() => reader.VerifyPinnedRoots()).Code);
+                }
+                finally
+                {
+                    Directory.Delete(directory);
+                }
+            }
+            finally
+            {
+                Directory.Move(original, directory);
+            }
+
+            reader.VerifyPinnedRoots();
+        }
+
+        async Task<string> CommitAsync(string activeKey, SnapshotKey key, SnapshotKey? ancestor)
+        {
+            var active = await test.Store.Snapshots.PrepareAsync(
+                SnapshotKey.Create(activeKey), ancestor, null, test.Lease).ConfigureAwait(false);
+            await using (active.ConfigureAwait(false))
+            {
+                using (var writer = active.OpenWriter(SnapshotStoreTests.WriterOptions))
+                {
+                    await SnapshotStoreTests.WriteAsync(writer, "file", activeKey).ConfigureAwait(false);
+                    writer.Complete();
+                }
+
+                _ = await active.CommitAsync(key).ConfigureAwait(false);
+                return active.Id;
+            }
+        }
+    }
+
+    [FeatureTheory("FEAT-21", "FEAT-21-028")]
+    [InlineData(StorageBackendKind.Reflink)]
+    [InlineData(StorageBackendKind.Overlay)]
+    public async Task Merged_file_consumer_is_bounded_nonreentrant_and_requires_complete_read(StorageBackendKind backend)
+    {
+        var test = await TestStore.CreateAsync(backend).ConfigureAwait(false);
+        await using var testScope = test.ConfigureAwait(false);
+        var key = SnapshotKey.Create("consumer/committed");
+        var active = await test.Store.Snapshots.PrepareAsync(
+            SnapshotKey.Create("consumer/active"), null, null, test.Lease).ConfigureAwait(false);
+        await using (active.ConfigureAwait(false))
+        {
+            using (var writer = active.OpenWriter(SnapshotStoreTests.WriterOptions))
+            {
+                await SnapshotStoreTests.WriteAsync(writer, "file", "content").ConfigureAwait(false);
+                await SnapshotStoreTests.WriteAsync(writer, "empty", string.Empty).ConfigureAwait(false);
+                writer.CreateSymlink("link", "file", SnapshotStoreTests.File);
+                writer.Complete();
+            }
+
+            _ = await active.CommitAsync(key).ConfigureAwait(false);
+        }
+
+        var reader = await test.Store.Snapshots.OpenReaderAsync(key).ConfigureAwait(false);
+        await using var readerScope = reader.ConfigureAwait(false);
+        using var output = new MemoryStream();
+        reader.ConsumeFileMergedNoLinks("file", 7, (input, length) =>
+        {
+            Assert.Equal(7, length);
+            Assert.False(input.CanSeek);
+            _ = Assert.Throws<InvalidOperationException>(() => reader.StatMergedNoLinks("file"));
+            _ = Assert.Throws<InvalidOperationException>(() => reader.VerifyPinnedRoots());
+            _ = Assert.Throws<InvalidOperationException>(() => reader.DisposeAsync().AsTask().GetAwaiter().GetResult());
+            input.CopyTo(output);
+        });
+        Assert.Equal("content"u8.ToArray(), output.ToArray());
+        reader.ConsumeFileMergedNoLinks("empty", 0, static (input, length) =>
+        {
+            Assert.Equal(0, length);
+            Assert.Equal(-1, input.ReadByte());
+        });
+        Assert.Equal(StorageErrorCodes.IoFailed, Assert.Throws<StorageException>(
+            () => reader.ConsumeFileMergedNoLinks("file", 7, static (input, _) => _ = input.ReadByte())).Code);
+        Assert.Equal(SnapshotEntryType.RegularFile, reader.StatMergedNoLinks("file")!.Type);
+        Assert.Equal(StorageErrorCodes.LimitExceeded, Assert.Throws<StorageException>(
+            () => reader.ConsumeFileMergedNoLinks("file", 6, static (_, _) => { })).Code);
+        Assert.Equal(StorageErrorCodes.LayerRejected, Assert.Throws<StorageException>(
+            () => reader.ConsumeFileMergedNoLinks("link", 7, static (_, _) => { })).Code);
+        Assert.Equal(StorageErrorCodes.NotFound, Assert.Throws<StorageException>(
+            () => reader.ConsumeFileMergedNoLinks("missing", 7, static (_, _) => { })).Code);
+        using var cancellation = new CancellationTokenSource();
+        await cancellation.CancelAsync().ConfigureAwait(false);
+        _ = Assert.Throws<OperationCanceledException>(
+            () => reader.ConsumeFileMergedNoLinks("file", 7, static (_, _) => { }, cancellation.Token));
+        using var duringRead = new CancellationTokenSource();
+        _ = Assert.Throws<OperationCanceledException>(() =>
+            reader.ConsumeFileMergedNoLinks("file", 7, (input, _) =>
+            {
+                _ = input.ReadByte();
+                duringRead.Cancel();
+                input.CopyTo(Stream.Null);
+            }, duringRead.Token));
+        Assert.Equal(SnapshotEntryType.RegularFile, reader.StatMergedNoLinks("file")!.Type);
+    }
+
     [FeatureFact("FEAT-21", "FEAT-21-029")]
     public async Task Full_tree_merged_no_link_listing_rejects_links_and_enforces_limits()
     {
@@ -160,6 +428,9 @@ public sealed class SnapshotReaderTests
             using var output = new MemoryStream();
             Assert.Equal(contents.Length, reader.CopyFileMergedNoLinks(path, output, 100));
             Assert.Equal(System.Text.Encoding.UTF8.GetBytes(contents), output.ToArray());
+            using var consumed = new MemoryStream();
+            reader.ConsumeFileMergedNoLinks(path, 100, (input, _) => input.CopyTo(consumed));
+            Assert.Equal(System.Text.Encoding.UTF8.GetBytes(contents), consumed.ToArray());
         }
 
         Assert.Equal(StorageErrorCodes.LayerRejected, Assert.Throws<StorageException>(
@@ -168,6 +439,8 @@ public sealed class SnapshotReaderTests
             () => reader.CopyFileMergedNoLinks("parent-link/inherited", Stream.Null, 100)).Code);
         Assert.Equal(StorageErrorCodes.NotFound, Assert.Throws<StorageException>(
             () => reader.CopyFileMergedNoLinks("dir/removed", Stream.Null, 100)).Code);
+        Assert.Equal(StorageErrorCodes.NotFound, Assert.Throws<StorageException>(
+            () => reader.ConsumeFileMergedNoLinks("dir/removed", 100, static (_, _) => { })).Code);
         Assert.Equal(StorageErrorCodes.LimitExceeded, Assert.Throws<StorageException>(
             () => reader.CopyFileMergedNoLinks("dir/inherited", Stream.Null, 5)).Code);
         using (var cancellation = new CancellationTokenSource())
@@ -528,5 +801,161 @@ public sealed class SnapshotReaderTests
             () => overlayReader.StatNoLinks("dir")).Code);
         Assert.Equal(StorageErrorCodes.Unsupported, Assert.Throws<StorageException>(
             () => overlayReader.ListNoLinks("dir", 2)).Code);
+    }
+
+    [FeatureFact("FEAT-21", "FEAT-21-034")]
+    public async Task Selected_entry_pins_reject_replacement_and_recover_after_restoration()
+    {
+        var test = await TestStore.CreateAsync().ConfigureAwait(false);
+        await using var testScope = test.ConfigureAwait(false);
+        var key = SnapshotKey.Create("entry-pins/committed");
+        var active = await test.Store.Snapshots.PrepareAsync(
+            SnapshotKey.Create("entry-pins/active"), null, null, test.Lease).ConfigureAwait(false);
+        var id = active.Id;
+        await using (active.ConfigureAwait(false))
+        {
+            using (var writer = active.OpenWriter(SnapshotStoreTests.WriterOptions))
+            {
+                writer.CreateDirectory("dir", SnapshotStoreTests.Directory);
+                await SnapshotStoreTests.WriteAsync(writer, "dir/file", "content").ConfigureAwait(false);
+                writer.Complete();
+            }
+
+            _ = await active.CommitAsync(key).ConfigureAwait(false);
+        }
+
+        var reader = await test.Store.Snapshots.OpenReaderAsync(key).ConfigureAwait(false);
+        await using var readerScope = reader.ConfigureAwait(false);
+        Assert.True(reader.SupportsPinnedEntryVerification);
+        using var file = reader.OpenFileHandleNoLinks("dir/file");
+        using var directory = reader.OpenDirectoryHandleNoLinks("dir");
+        reader.VerifyPinnedEntry("dir/file", file, SnapshotEntryType.RegularFile);
+        reader.VerifyPinnedEntry("dir", directory, SnapshotEntryType.Directory);
+        Assert.Equal(StorageErrorCodes.LayerRejected, Assert.Throws<StorageException>(
+            () => reader.VerifyPinnedEntry("dir", file, SnapshotEntryType.Directory)).Code);
+        using var cancellation = new CancellationTokenSource();
+        await cancellation.CancelAsync().ConfigureAwait(false);
+        _ = Assert.Throws<OperationCanceledException>(
+            () => reader.VerifyPinnedEntry("dir/file", file, SnapshotEntryType.RegularFile, cancellation.Token));
+
+        var data = Path.Combine(test.Directory, "store", "snapshots", id, StorageBackend.DataName);
+        var path = Path.Combine(data, "dir", "file");
+        var saved = Path.Combine(data, "dir", "saved");
+        File.Move(path, saved);
+        try
+        {
+            await File.WriteAllTextAsync(path, "content").ConfigureAwait(false);
+            Assert.Equal(StorageErrorCodes.LayerRejected, Assert.Throws<StorageException>(
+                () => reader.VerifyPinnedEntry("dir/file", file, SnapshotEntryType.RegularFile)).Code);
+            File.Delete(path);
+            _ = File.CreateSymbolicLink(path, "saved");
+            Assert.Equal(StorageErrorCodes.LayerRejected, Assert.Throws<StorageException>(
+                () => reader.VerifyPinnedEntry("dir/file", file, SnapshotEntryType.RegularFile)).Code);
+        }
+        finally
+        {
+            File.Delete(path);
+            File.Move(saved, path);
+        }
+
+        reader.VerifyPinnedEntry("dir/file", file, SnapshotEntryType.RegularFile);
+        var dir = Path.Combine(data, "dir");
+        var savedDir = Path.Combine(data, "saved-dir");
+        Directory.Move(dir, savedDir);
+        try
+        {
+            _ = Directory.CreateDirectory(dir);
+            Assert.Equal(StorageErrorCodes.LayerRejected, Assert.Throws<StorageException>(
+                () => reader.VerifyPinnedEntry("dir", directory, SnapshotEntryType.Directory)).Code);
+        }
+        finally
+        {
+            Directory.Delete(dir);
+            Directory.Move(savedDir, dir);
+        }
+
+        reader.VerifyPinnedEntry("dir", directory, SnapshotEntryType.Directory);
+        await reader.DisposeAsync().ConfigureAwait(false);
+        _ = Assert.Throws<ObjectDisposedException>(
+            () => reader.VerifyPinnedEntry("dir", directory, SnapshotEntryType.Directory));
+    }
+
+    [FeatureFact("FEAT-21", "FEAT-21-031")]
+    public async Task Full_tree_entry_handles_are_contained_typed_and_leased()
+    {
+        var test = await TestStore.CreateAsync().ConfigureAwait(false);
+        await using var testScope = test.ConfigureAwait(false);
+        var key = SnapshotKey.Create("pins/committed");
+        var active = await test.Store.Snapshots.PrepareAsync(
+            SnapshotKey.Create("pins/active"), null, null, test.Lease).ConfigureAwait(false);
+        await using (active.ConfigureAwait(false))
+        {
+            using (var writer = active.OpenWriter(SnapshotStoreTests.WriterOptions))
+            {
+                writer.CreateDirectory("dir", SnapshotStoreTests.Directory);
+                await SnapshotStoreTests.WriteAsync(writer, "dir/file", "content").ConfigureAwait(false);
+                writer.CreateSymlink("dir/link", "file", SnapshotStoreTests.File);
+                writer.CreateSymlink("parent-link", "dir", SnapshotStoreTests.File);
+                writer.Complete();
+            }
+
+            _ = await active.CommitAsync(key).ConfigureAwait(false);
+        }
+
+        var reader = await test.Store.Snapshots.OpenReaderAsync(key).ConfigureAwait(false);
+        await using var readerScope = reader.ConfigureAwait(false);
+        await test.Lease.DisposeAsync().ConfigureAwait(false);
+        using var file = reader.OpenFileHandleNoLinks("dir/file");
+        using var directory = reader.OpenDirectoryHandleNoLinks("dir");
+        Assert.Equal("content", await File.ReadAllTextAsync($"/proc/self/fd/{file.DangerousGetHandle()}").ConfigureAwait(false));
+        Assert.Contains("file", Directory.GetFiles($"/proc/self/fd/{directory.DangerousGetHandle()}").Select(Path.GetFileName));
+        Assert.Equal(StorageErrorCodes.LayerRejected, Assert.Throws<StorageException>(
+            () => reader.OpenFileHandleNoLinks("dir/link")).Code);
+        Assert.Equal(StorageErrorCodes.LayerRejected, Assert.Throws<StorageException>(
+            () => reader.OpenFileHandleNoLinks("parent-link/file")).Code);
+        Assert.Equal(StorageErrorCodes.LayerRejected, Assert.Throws<StorageException>(
+            () => reader.OpenFileHandleNoLinks("dir")).Code);
+        Assert.Equal(StorageErrorCodes.LayerRejected, Assert.Throws<StorageException>(
+            () => reader.OpenDirectoryHandleNoLinks("dir/file")).Code);
+        Assert.Equal(StorageErrorCodes.LayerRejected, Assert.Throws<StorageException>(
+            () => reader.OpenFileHandleNoLinks("../dir/file")).Code);
+        Assert.Equal(StorageErrorCodes.NotFound, Assert.Throws<StorageException>(
+            () => reader.OpenFileHandleNoLinks("missing")).Code);
+        var inUse = await Assert.ThrowsAsync<StorageException>(async () =>
+            await test.Store.Snapshots.RemoveAsync(key).ConfigureAwait(false)).ConfigureAwait(false);
+        Assert.Equal(StorageErrorCodes.InUse, inUse.Code);
+        file.Dispose();
+        directory.Dispose();
+        await reader.DisposeAsync().ConfigureAwait(false);
+        _ = Assert.Throws<ObjectDisposedException>(() => reader.OpenFileHandleNoLinks("dir/file"));
+        await test.Store.Snapshots.RemoveAsync(key).ConfigureAwait(false);
+    }
+
+    [FeatureFact("FEAT-21", "FEAT-21-031")]
+    public async Task Entry_handles_reject_delta_tree_snapshots()
+    {
+        var test = await TestStore.CreateAsync(StorageBackendKind.Overlay).ConfigureAwait(false);
+        await using var testScope = test.ConfigureAwait(false);
+        var key = SnapshotKey.Create("pins/overlay");
+        var active = await test.Store.Snapshots.PrepareAsync(
+            SnapshotKey.Create("pins/overlay-active"), null, null, test.Lease).ConfigureAwait(false);
+        await using (active.ConfigureAwait(false))
+        {
+            using (var writer = active.OpenWriter(SnapshotStoreTests.WriterOptions))
+            {
+                await SnapshotStoreTests.WriteAsync(writer, "file", "content").ConfigureAwait(false);
+                writer.Complete();
+            }
+
+            _ = await active.CommitAsync(key).ConfigureAwait(false);
+        }
+
+        var reader = await test.Store.Snapshots.OpenReaderAsync(key).ConfigureAwait(false);
+        await using var readerScope = reader.ConfigureAwait(false);
+        Assert.False(reader.SupportsPinnedEntryVerification);
+        Assert.Equal(StorageErrorCodes.Unsupported, Assert.Throws<StorageException>(
+            () => reader.OpenFileHandleNoLinks("file")).Code);
+        Assert.Equal(StorageErrorCodes.Unsupported, Assert.Throws<StorageException>(
+            () => reader.OpenDirectoryHandleNoLinks("")).Code);
     }
 }

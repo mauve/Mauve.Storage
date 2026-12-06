@@ -116,7 +116,7 @@ public sealed class SnapshotWriter : IDisposable
         _options = options;
         var store = snapshot.Store;
         _rootless = store.IsRootless;
-        if (_rootless && options.Ownership != OwnershipMode.Squash)
+        if (_rootless && !store.MapsOwnership && options.Ownership != OwnershipMode.Squash)
         {
             throw new StorageException(StorageErrorCodes.Unsupported, "rootless stores require OwnershipMode.Squash");
         }

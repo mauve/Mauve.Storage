@@ -75,7 +75,9 @@ public sealed class StorageStore : IAsyncDisposable
 
     internal StorageBackend BackendImplementation { get; }
 
-    internal bool IsRootless => Options.Identity == StorageIdentity.Rootless;
+    internal bool IsRootless => Options.Identity is StorageIdentity.Rootless or StorageIdentity.MappedRootless;
+
+    internal bool MapsOwnership => Options.Identity == StorageIdentity.MappedRootless;
 
     internal bool IsPinnedRoot { get; }
 
@@ -225,6 +227,25 @@ public sealed class StorageStore : IAsyncDisposable
         }
     }
 
+    internal void VerifyRootPath(CancellationToken cancellationToken)
+    {
+        ThrowIfDisposed();
+        cancellationToken.ThrowIfCancellationRequested();
+        if (IsPinnedRoot)
+        {
+            return;
+        }
+
+        using var reopened = Fs.OpenRootDirectoryNoLinks(RootPath);
+        if (!BackendImplementation.SameDirectory(_root, reopened))
+        {
+            throw new StorageException(StorageErrorCodes.StoreOpenFailed,
+                "the store root path no longer identifies the opened store");
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+    }
+
     internal string DataPath(string id) => string.Concat(RootPath, "/snapshots/", id, "/", StorageBackend.DataName);
 
     internal string WorkPath(string id) => string.Concat(RootPath, "/snapshots/", id, "/", StorageBackend.WorkName);
@@ -267,6 +288,11 @@ public sealed class StorageStore : IAsyncDisposable
         if (options.Identity == StorageIdentity.Root && LibC.GetEffectiveUserId() != 0)
         {
             throw new StorageException(StorageErrorCodes.Unsupported, "StorageIdentity.Root requires an effective UID of 0; use StorageIdentity.Rootless");
+        }
+
+        if (options.Identity == StorageIdentity.MappedRootless)
+        {
+            _ = MappedIdentityProfile.RequireCurrent();
         }
     }
 
@@ -311,6 +337,7 @@ public sealed class StorageStore : IAsyncDisposable
 
             var context = new BackendContext(root, rootPath, options, logger);
             var recorded = ReadBackendRecord(root);
+            MappedIdentityProfile.Enforce(root, options.Identity, recorded is null);
             var (factory, probe) = SelectBackend(context, recorded);
             var backend = factory.Open(context, probe);
             var store = new StorageStore(root, rootPath, options, backend, logger, pinnedRoot, exclusiveProcessLock);

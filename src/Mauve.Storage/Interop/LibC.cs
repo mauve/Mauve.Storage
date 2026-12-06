@@ -79,6 +79,7 @@ internal static unsafe partial class LibC
     public const uint SIfChr = 0x2000;
     public const uint SIfIfo = 0x1000;
 
+    public const uint StatxInode = 0x100;
     public const uint StatxBasicStats = 0x7FF;
     public const int StatxSyncAsStat = 0;
 

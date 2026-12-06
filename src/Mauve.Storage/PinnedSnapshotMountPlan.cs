@@ -5,7 +5,7 @@ using Microsoft.Win32.SafeHandles;
 namespace Mauve.Storage;
 
 /// <summary>
-/// An active-snapshot mount plan with owned directory handles. The snapshot and
+/// An active-snapshot or committed-view mount plan with owned directory handles. The snapshot and
 /// store must remain alive until sandbox execution and this plan's disposal complete.
 /// </summary>
 public sealed class PinnedSnapshotMountPlan : IDisposable
@@ -90,11 +90,34 @@ public sealed class PinnedSnapshotMountPlan : IDisposable
         }
     }
 
-    internal static PinnedSnapshotMountPlan Create(StorageStore store, SnapshotChain chain, MountPlan plan)
+    internal void RequireMatchingRoots(IReadOnlyList<Fd> roots, StorageBackend backend)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (!_plan.ReadOnly || _directories.Count != roots.Count)
+        {
+            throw new StorageException(StorageErrorCodes.LayerRejected, "the snapshot mount does not match the reader");
+        }
+
+        for (var index = 0; index < roots.Count; index++)
+        {
+            using var mounted = Fs.OpenRootDirectory(_directories[index]);
+            if (!backend.SameDirectory(mounted, roots[index]))
+            {
+                throw new StorageException(StorageErrorCodes.LayerRejected, "the snapshot mount does not match the reader");
+            }
+        }
+    }
+
+    internal static PinnedSnapshotMountPlan Create(StorageStore store, SnapshotChain chain, MountPlan plan, bool writable)
     {
         var directories = new List<SafeFileHandle>();
         try
         {
+            if (!writable && !plan.ReadOnly)
+            {
+                throw new StorageException(StorageErrorCodes.Unsupported, "a committed view mount plan must be read-only");
+            }
+
             if (plan.Kind == MountPlanKind.Bind && chain.Entries.Count > 0 &&
                 plan.Source == chain.Entries[0].DataPath)
             {
@@ -104,13 +127,13 @@ public sealed class PinnedSnapshotMountPlan : IDisposable
 
             if (store.Backend.Kind != StorageBackendKind.Overlay || plan.Kind != MountPlanKind.FileSystem ||
                 plan.FileSystemType != "overlay" || plan.Source != "overlay" ||
-                chain.Entries.Count < 2 || chain.Entries.Count + 1 > 60)
+                chain.Entries.Count < 2 || chain.Entries.Count + (writable ? 1 : 0) > 60)
             {
                 throw new StorageException(StorageErrorCodes.Unsupported, "the snapshot cannot be mounted using bounded directory descriptors");
             }
 
             var parameters = new List<SandboxFileSystemParameter>();
-            var nextLower = 1;
+            var nextLower = writable ? 1 : 0;
             var upper = false;
             var work = false;
             var options = new HashSet<string>(StringComparer.Ordinal);
@@ -125,12 +148,12 @@ public sealed class PinnedSnapshotMountPlan : IDisposable
                         id = chain.Entries[nextLower++].Id;
                         name = StorageBackend.DataName;
                         break;
-                    case "upperdir" when !upper && parameter.Value == chain.Entries[0].DataPath:
+                    case "upperdir" when writable && !upper && parameter.Value == chain.Entries[0].DataPath:
                         upper = true;
                         id = chain.Entries[0].Id;
                         name = StorageBackend.DataName;
                         break;
-                    case "workdir" when !work && parameter.Value == chain.Entries[0].WorkPath:
+                    case "workdir" when writable && !work && parameter.Value == chain.Entries[0].WorkPath:
                         work = true;
                         id = chain.Entries[0].Id;
                         name = StorageBackend.WorkName;
@@ -140,7 +163,7 @@ public sealed class PinnedSnapshotMountPlan : IDisposable
                     case "metacopy" when parameter.Value == "off" && options.Add(parameter.Key):
                         parameters.Add(SandboxFileSystemParameter.String(parameter.Key, parameter.Value));
                         break;
-                    case "userxattr" when parameter.Value is null && store.Options.Identity == StorageIdentity.Rootless &&
+                    case "userxattr" when parameter.Value is null && store.IsRootless &&
                         options.Add(parameter.Key):
                         parameters.Add(SandboxFileSystemParameter.Flag(parameter.Key));
                         break;
@@ -156,9 +179,9 @@ public sealed class PinnedSnapshotMountPlan : IDisposable
                 }
             }
 
-            if (nextLower != chain.Entries.Count || !upper || !work ||
+            if (nextLower != chain.Entries.Count || (writable && (!upper || !work)) ||
                 !options.Contains("index") || !options.Contains("redirect_dir") || !options.Contains("metacopy") ||
-                (store.Options.Identity == StorageIdentity.Rootless && !options.Contains("userxattr")))
+                (store.IsRootless && !options.Contains("userxattr")))
             {
                 throw new StorageException(StorageErrorCodes.Unsupported, "the overlay mount plan does not contain its complete directory chain");
             }

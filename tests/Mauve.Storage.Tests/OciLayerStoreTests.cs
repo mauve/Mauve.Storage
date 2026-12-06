@@ -5,7 +5,7 @@ namespace Mauve.Storage.Tests;
 
 public sealed class OciLayerStoreTests
 {
-    internal static OciUnpackPolicy PortablePolicy => StorageTestEnvironment.UseRootStorageIdentity ? OciUnpackPolicy.FullOci : OciUnpackPolicy.FullOciRootless;
+    internal static OciUnpackPolicy PortablePolicy => StorageTestEnvironment.PreservesOwnership ? OciUnpackPolicy.FullOci : OciUnpackPolicy.FullOciRootless;
 
     internal static OciUnpackPolicy PortableStrict => OciUnpackPolicy.Strict;
 
@@ -192,6 +192,36 @@ public sealed class OciLayerStoreTests
         var error = await Assert.ThrowsAsync<StorageException>(async () =>
             await layers.UnpackAsync([layer.Descriptor], new OciUnpackOptions { Policy = PortableStrict }, test.Lease).ConfigureAwait(false)).ConfigureAwait(false);
         Assert.Equal(StorageErrorCodes.LayerRejected, error.Code);
+    }
+
+    [FeatureTheory("FEAT-21", "FEAT-21-010", Requires = StorageTestLane.Mapped)]
+    [InlineData(StorageBackendKind.Reflink)]
+    [InlineData(StorageBackendKind.Overlay)]
+    public async Task A_squashed_chain_is_not_reused_for_mapped_ownership(StorageBackendKind backend)
+    {
+        var test = await TestStore.CreateAsync(backend).ConfigureAwait(false);
+        await using var testScope = test.ConfigureAwait(false);
+        var layer = await new LayerBuilder().File("owner", "original", 0x180, 4321).BuildAsync().ConfigureAwait(false);
+        await IngestAsync(test, layer).ConfigureAwait(false);
+        var layers = new OciLayerStore(test.Store);
+        var squashed = await layers.UnpackAsync([layer.Descriptor],
+            new OciUnpackOptions { Policy = OciUnpackPolicy.Strict }, test.Lease).ConfigureAwait(false);
+        var preserving = OciUnpackPolicy.Strict with
+        {
+            Ownership = OwnershipMode.Preserve,
+            IdShift = new OciIdShift(0, 65536),
+        };
+
+        var error = await Assert.ThrowsAsync<StorageException>(async () =>
+            await layers.UnpackAsync([layer.Descriptor], new OciUnpackOptions { Policy = preserving }, test.Lease)
+                .ConfigureAwait(false)).ConfigureAwait(false);
+
+        Assert.Equal(StorageErrorCodes.AlreadyExists, error.Code);
+        var reader = await test.Store.Snapshots.OpenReaderAsync(squashed.SnapshotKey).ConfigureAwait(false);
+        await using var readerScope = reader.ConfigureAwait(false);
+        Assert.Equal("original"u8.ToArray(), reader.ReadFile("owner", 8));
+        Assert.Equal((0U, 0U), (reader.Stat("owner")!.UserId, reader.Stat("owner")!.GroupId));
+        _ = Assert.Single(await BlobStoreTests.ToListAsync(test.Store.Snapshots.ListAsync()).ConfigureAwait(false));
     }
 
     [FeatureFact("FEAT-21", "FEAT-21-012")]

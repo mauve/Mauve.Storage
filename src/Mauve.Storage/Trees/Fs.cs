@@ -31,6 +31,7 @@ internal sealed class Fd : SafeHandle
 
 /// <summary>Filesystem metadata returned by <see cref="Fs.Lstat"/>.</summary>
 internal readonly record struct FsStat(
+    uint Mask,
     uint Mode,
     uint UserId,
     uint GroupId,
@@ -43,6 +44,8 @@ internal readonly record struct FsStat(
     uint AccessNanoseconds,
     uint DeviceMajor,
     uint DeviceMinor,
+    uint FileSystemMajor,
+    uint FileSystemMinor,
     ulong Blocks,
     long ChangeSeconds,
     uint ChangeNanoseconds)
@@ -58,6 +61,10 @@ internal readonly record struct FsStat(
     public bool IsSymlink => Type == LibC.SIfLnk;
 
     public bool IsWhiteout => Type == LibC.SIfChr && DeviceMajor == 0 && DeviceMinor == 0;
+
+    public bool SameFile(FsStat other) =>
+        (Mask & other.Mask & LibC.StatxInode) != 0 &&
+        Inode == other.Inode && FileSystemMajor == other.FileSystemMajor && FileSystemMinor == other.FileSystemMinor;
 }
 
 /// <summary>Descriptor-relative filesystem primitives that throw <see cref="StorageException"/>.</summary>
@@ -79,6 +86,21 @@ internal static unsafe class Fs
         }
 
         var fd = LibC.OpenAt(LibC.AtFdCwd, absolutePath, LibC.OReadOnly | LibC.ODirectory | LibC.OCloexec, 0);
+        return fd < 0 ? throw LastError("open", absolutePath, StorageErrorCodes.StoreOpenFailed) : new Fd(fd);
+    }
+
+    public static Fd OpenRootDirectoryNoLinks(string absolutePath)
+    {
+        if (!Path.IsPathFullyQualified(absolutePath) || absolutePath == "/" ||
+            !string.Equals(Path.GetFullPath(absolutePath), absolutePath, StringComparison.Ordinal))
+        {
+            throw new StorageException(StorageErrorCodes.StoreOpenFailed, "the store root path is not canonical");
+        }
+
+        using var root = OpenRootDirectory("/");
+        var fd = LibC.OpenAt2(root.Value, absolutePath[1..],
+            (ulong)(LibC.OReadOnly | LibC.ODirectory | LibC.OCloexec), 0,
+            LibC.ResolveBeneath | LibC.ResolveNoSymlinks | LibC.ResolveNoMagicLinks);
         return fd < 0 ? throw LastError("open", absolutePath, StorageErrorCodes.StoreOpenFailed) : new Fd(fd);
     }
 
@@ -185,6 +207,7 @@ internal static unsafe class Fs
         }
 
         stat = new FsStat(
+            raw.Mask,
             raw.Mode,
             raw.UserId,
             raw.GroupId,
@@ -197,6 +220,8 @@ internal static unsafe class Fs
             raw.AccessTime.Nanoseconds,
             raw.DeviceMajor,
             raw.DeviceMinor,
+            raw.FileSystemMajor,
+            raw.FileSystemMinor,
             raw.Blocks,
             raw.ChangeTime.Seconds,
             raw.ChangeTime.Nanoseconds);

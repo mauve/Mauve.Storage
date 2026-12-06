@@ -27,6 +27,12 @@ internal enum StorageTestLane
 
     /// <summary>An optimized (Release) build; performance baselines are pinned for optimized code only.</summary>
     OptimizedBuild = 8,
+
+    /// <summary>
+    /// uid 0 inside a non-initial user namespace with subordinate id ranges and <c>MAUVE_STORAGE_MAPPED_TESTS=1</c>:
+    /// the whole suite then runs with <see cref="StorageIdentity.MappedRootless"/> (ownership preserved through the mapping).
+    /// </summary>
+    Mapped = 16,
 }
 
 internal static class StorageTestEnvironment
@@ -34,6 +40,8 @@ internal static class StorageTestEnvironment
     public const string PrivilegedVariable = "MAUVE_STORAGE_PRIVILEGED_TESTS";
 
     public const string RootlessVariable = "MAUVE_STORAGE_ROOTLESS_TESTS";
+
+    public const string MappedVariable = "MAUVE_STORAGE_MAPPED_TESTS";
 
     public const string RootVariable = "MAUVE_STORAGE_TEST_ROOT";
 
@@ -46,6 +54,12 @@ internal static class StorageTestEnvironment
         () => IsRoot && HasInitialUserNamespaceMapping(File.ReadAllText("/proc/self/uid_map")));
 
     public static bool IsRoot => RunningAsRoot.Value;
+
+    /// <summary>True when the suite was asked to run as a mapped-rootless caller and really is uid 0 in a non-initial namespace.</summary>
+    public static bool MappedLane => LaneRequested(MappedVariable) && RunningAsRoot.Value && !InitialRootIdentity.Value;
+
+    /// <summary>True when image ownership can be preserved: a real root store or a mapped-rootless store.</summary>
+    public static bool PreservesOwnership => UseRootStorageIdentity || MappedLane;
 
     public static bool UseRootStorageIdentity => InitialRootIdentity.Value;
 
@@ -63,6 +77,11 @@ internal static class StorageTestEnvironment
         if (lanes.HasFlag(StorageTestLane.Privileged) && !(LaneRequested(PrivilegedVariable) && RunningAsRoot.Value))
         {
             return $"Privileged storage lane not enabled: set {PrivilegedVariable}=1 and run as uid 0.";
+        }
+
+        if (lanes.HasFlag(StorageTestLane.Mapped) && !MappedLane)
+        {
+            return $"Mapped storage lane not enabled: set {MappedVariable}=1 and run as uid 0 inside a user namespace with subordinate id ranges.";
         }
 
         if (lanes.HasFlag(StorageTestLane.Rootless) && !(LaneRequested(RootlessVariable) && !RunningAsRoot.Value))

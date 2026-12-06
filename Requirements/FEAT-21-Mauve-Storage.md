@@ -100,10 +100,24 @@ enabled, the root MUST be owner-only and the store MUST acquire an exclusive
 open MUST fail with `MS-STORAGE-0001` while that lock is held. The default
 continues to permit multiple processes to share a store.
 
+Snapshot name lookups MUST wait for backend commit, name-directory synchronization
+or rollback. Commit MUST check key collisions before changing the backend and
+MUST restore the active tree and metadata if backend commit or publication fails.
+If rollback cannot be verified, the handle MUST retain the snapshot
+on disposal and report `MS-STORAGE-0010` with uncertain publication, rather
+than remove backing data under a possibly published name. A verified rollback
+invalidates the original handle; disposing it removes an owned active snapshot
+but preserves one that was previously released. The returned commit size MUST
+come from the pre-publication measurement, without a post-publication read.
+
 **Acceptance:** tests interrupt publication at each step and reopen the store;
 a mismatched backend record fails with an `MS-STORAGE` code. Exclusive mode
 rejects a root accessible by group or other users and rejects a second store
-open until the first store is disposed.
+open until the first store is disposed. Injected pre-publication and post-rename
+failures exercise rollback, uncertain rollback retention and released-snapshot
+ownership on reflink and overlay; privileged btrfs tests verify a released
+snapshot is writable after failed commits and key collisions. Concurrent stat,
+list, diff and active lookups wait for the publication boundary.
 
 **Security:** a crash cannot expose a partial snapshot or blob, and a second
 process cannot collect content that another process is using. Exclusive mode
@@ -166,7 +180,9 @@ single read-only layer and an overlay mount with `lowerdir+` parameters,
 depth MUST be bounded (500 layers).
 
 **Acceptance:** tests check plan contents, whiteout and opaque encoding, and
-the depth bound; privileged and rootless lanes mount the plan.
+the depth bound; privileged and rootless lanes mount the plan. Test-store
+cleanup does not traverse directory symlinks, including overlay parent links,
+or change files outside its owned test tree.
 
 **Security:** the overlay work directory is never shared, and excessive chains
 fail with an `MS-STORAGE` code instead of failing during mount.
@@ -209,7 +225,7 @@ devices and FIFOs, and reject extended attributes. Both MUST apply OCI
 whiteout and opaque semantics.
 
 Chain reuse MUST require a durable provenance digest covering the unpack
-policy and limits, diff-ID verification setting, ordered parent provenance,
+policy, including ownership mode and ID shift, and limits, diff-ID verification setting, ordered parent provenance,
 and each layer's compressed descriptor and expected diff ID. It MUST NOT
 reuse legacy snapshots without provenance or snapshots created under another
 policy or descriptor sequence. Because chain keys remain keyed by OCI chain
@@ -225,7 +241,9 @@ code rather than return a cached chain.
 **Acceptance:** tests unpack crafted layers under both policies and compare
 the resulting trees, including whiteouts, opaque directories, and hard links.
 Cache regression tests cover policy and limit changes, forged diff IDs and
-legacy snapshots without provenance. Lease tests exercise garbage collection
+legacy snapshots without provenance. Mapped reflink and overlay tests reject
+a chain created under the squashed policy when ownership-preserving unpack is
+requested. Lease tests exercise garbage collection
 while cached layers are held and after release, and reject missing or
 wrong-sized blobs.
 
@@ -322,14 +340,29 @@ policy selects `OwnershipMode.Squash`, which records every entry as owned by
 the caller (container root). Device nodes other than overlay whiteouts,
 `trusted.*` extended attributes, quotas, and convenience mounts MUST fail
 closed. Overlay snapshots MUST use `user.overlay.*` markers and the
-`userxattr` mount option. Subordinate-ID maps (`newuidmap`) are **PLANNED**.
+`userxattr` mount option.
+
+With `StorageIdentity.MappedRootless` the process MUST be uid 0 inside a
+non-initial user namespace whose maps were installed by `newuidmap`/`newgidmap`
+(otherwise opening fails), the rootless restrictions above still apply, and
+ownership MUST be preserved (no `Squash` requirement) through unpack, snapshot
+writes, reflink clones, committed snapshot diffs and layer export. A normalized fingerprint of `uid_map` and `gid_map`
+MUST be persisted in the `ownership-profile` record and checked on every open:
+a different mapping, a non-mapped identity reopening a mapped store, and a
+mapped open of a store without a profile MUST fail.
 
 **Acceptance:** the rootless lane unpacks a layer with foreign ownership under
 `Squash` and with a whiteout, rejects it without `Squash`, commits, and
-applies the mount plan in a rootless sandbox.
+applies the mount plan in a rootless sandbox. The mapped lane
+(`MAUVE_STORAGE_MAPPED_TESTS=1` under `eng/run-in-mapped-userns.sh`) unpacks and
+clones nonzero owners with mode-0600 files, and rejects reopening a mapped
+store under another identity. It checks content, mode and logical ownership
+after commit, read and export, then removes the snapshot. A non-root test
+rejects the mapped identity outside a user namespace root.
 
 **Security:** rootless storage never needs host privileges and never
-silently drops ownership: squashing is an explicit caller choice.
+silently drops ownership: squashing is an explicit caller choice, and a mapped
+store cannot be reinterpreted under a different mapping.
 
 ### FEAT-21-017 - Mount plans and convenience mounts
 
@@ -439,24 +472,31 @@ against a real overlay mount.
 merged lookup; opaque metadata is read from a pinned verified directory rather
 than by an uncontained path.
 
-### FEAT-21-024 - Descriptor-pinned active snapshot mount plans
+### FEAT-21-024 - Descriptor-pinned snapshot mount plans
 
-An active snapshot MAY open a disposable mount plan that pins its directories
-relative to the opened store. A full-tree plan pins its data directory.
-An overlay plan with at least one ancestor pins the ordered `lowerdir+`,
-upper and work directories and uses descriptor-valued sandbox filesystem
-parameters. The plan MUST preserve mount restrictions, reject unsupported,
+An active snapshot or committed view MAY open a disposable mount plan that
+pins its directories relative to the opened store. A full-tree plan pins its
+data directory. An active overlay plan with at least one ancestor pins the
+ordered `lowerdir+`, upper and work directories; a committed overlay view pins
+all ordered `lowerdir+` directories without upper or work directories. Both
+use descriptor-valued sandbox filesystem parameters. A view plan MUST always
+be read-only even when the caller requests otherwise. The plan MUST preserve
+mount restrictions, reject unsupported,
 incomplete or inconsistent parameters and reject plans requiring more than
 60 directory descriptors. Legacy pathname-only `lowerdir` plans fail closed.
 Disposal closes the plan's descriptors and subsequent plan use fails. The
-caller MUST keep the active snapshot, its lease and the store alive until
+caller MUST keep the snapshot or view, its lease and the store alive until
 the sandbox has finished and MUST prevent concurrent writes by other owners.
 
 **Acceptance:** Storage component tests cover full-tree options and disposal,
-overlay plan construction, malformed or unsupported options, missing inputs
-and descriptor bounds. The Build Privileged CLI lane runs a two-lower-layer
-overlay sandbox after replacing the store pathname and checks staged workspace
-restrictions, build content and command-failure atomicity.
+active and committed-view overlay plan construction, malformed or unsupported
+options, missing inputs and descriptor bounds. Descriptor-rooted store tests
+also check the committed view cannot expose pathname plans. A mapped-user-
+namespace sandbox mounts a committed overlay view and verifies its merged
+content, whiteout and read-only restriction. The Build
+Privileged CLI lane runs an active two-lower-layer overlay sandbox after
+replacing the store pathname and checks staged workspace restrictions, build
+content and command-failure atomicity.
 
 **Security:** A replaced store pathname cannot redirect these pinned mount
 inputs. This does not freeze underlying contents, validate store ownership,
@@ -476,7 +516,7 @@ MUST fail with `MS-STORAGE-0001` before modifying the named path.
 
 For a descriptor-rooted store, pathname-only snapshot mount plans and
 convenience mounts MUST fail with `MS-STORAGE-0002`. A pinned active snapshot
-plan MAY be used to configure descriptor-valued sandbox mounts, but MUST NOT
+or committed view plan MAY be used to configure descriptor-valued sandbox mounts, but MUST NOT
 expose its internal pathname plan; accessing that property throws an
 `InvalidOperationException`. The caller MUST establish and maintain
 ownership, trust and lifetime of store contents and a trusted procfs, and
@@ -559,11 +599,16 @@ The reader MUST bound lookup work, check the selected file metadata again
 before copying, and apply the bounds, procfs verification, lease lifetime,
 cancellation and non-reentrancy rules of FEAT-21-026. The existing full-tree
 methods retain their documented delta-tree rejection.
+The reader MAY instead pass a non-seekable bounded stream to a synchronous
+consumer. It MUST require complete consumption and verify the pinned file
+metadata after the callback returns; cancellation and errors leave partial
+destination cleanup to the caller.
 
 **Acceptance:** Storage component tests exercise inherited and overridden
 files, whiteouts, opaque directories, final and intermediate links, bounds,
-cancellation, lease and disposal behavior, reentrancy, and replacement after
-layer selection without writing replacement bytes.
+cancellation before and during consumption, incomplete consumption, lease and
+disposal behavior, reentrancy, and replacement after layer selection without
+writing replacement bytes.
 
 **Security:** A hidden lower entry or source symlink cannot be copied as a
 visible file. A changed selected file fails before copying. The caller must
@@ -618,6 +663,105 @@ reclamation remain validation gaps.
 **Security:** A live, referenced or parent snapshot is not selected. Unknown
 candidate last-use metadata is not treated as oldest; malformed inventory fails
 closed. The caller must trust store contents and exclude uncoordinated mutation.
+
+### FEAT-21-031 - No-link full-tree entry handles
+
+A leased complete-tree snapshot reader MAY return caller-owned descriptors for
+a regular file or directory beneath its pinned root. The path MUST be
+normalized and contained, with no symbolic-link traversal or mount crossing;
+the final entry MUST have the requested type. Delta-tree snapshots MUST fail
+explicitly. The reader and store MUST remain alive while descriptors are in
+use; the reader's lease protects the snapshot.
+
+**Acceptance:** Storage tests open file and directory handles, verify their
+contents, reject links, traversal, missing entries, wrong types and delta trees,
+and verify lease and disposal behavior. A mapped sandbox mounts selected
+handles read-only without exposing an unselected sibling.
+
+**Security:** A selected descriptor cannot escape the snapshot or be
+redirected by replacing its source pathname. It does not guard against
+concurrent mutation of the underlying storage; callers must retain the
+store's single-user trust boundary.
+
+### FEAT-21-032 - Committed reader root identity checks
+
+A leased committed snapshot reader MAY verify that its committed name, the
+store's snapshot and committed-name directories, its overlay ancestor chain,
+and each retained data-root descriptor still match their no-link,
+descriptor-relative paths in the opened store. A missing, replaced,
+unresolvable or inconsistent entry MUST fail with `MS-STORAGE-0007`. The
+check MAY also compare the ordered data-root handles of a read-only pinned
+mount plan with those of the reader, rejecting mismatches with
+`MS-STORAGE-0007`. The check MUST honor cancellation and reject use after
+disposal or during a reader's streamed copy. Identity comparisons MUST use
+the inode and filesystem device (`stx_dev_*`) fields, not the special-device
+(`stx_rdev_*`) fields. If the inode identity is unavailable, comparison MUST
+fail closed. The btrfs backend MUST fail with `MS-STORAGE-0007` when two
+distinct subvolume roots have the same root inode; it MUST compare their
+subvolume IDs rather than relying on inode and filesystem device numbers
+alone.
+
+**Acceptance:** Storage component tests replace full-tree and overlay data
+roots, the committed name and store layout directories, including symlink
+replacements, remove an overlay parent link, and verify recovery after
+restoring each entry. They compare matching and mismatching mount plans and
+cover cancellation, reentrancy and disposal. A privileged cross-filesystem
+case verifies that distinct ext4 and btrfs roots with the same inode but different
+filesystem-device numbers are rejected as mismatching mount plans, including
+btrfs roots with equal subvolume IDs on separate filesystems. A privileged
+btrfs case verifies distinct subvolume roots can share inode and filesystem
+device values, exercises an equal-filesystem-device identity with distinct
+subvolume IDs, rejects a substituted root and mismatching mount plan, and
+succeeds again after restoration.
+
+**Security:** This point-in-time comparison does not authenticate snapshot
+content, validate individually selected entry handles, or prevent subsequent
+or concurrent mutation. Path-opened root validation is specified by
+FEAT-21-033. Callers MUST protect the store contents and separately establish
+any required selected-entry identity guarantees.
+
+### FEAT-21-033 - Path-opened store root identity checks
+
+When verifying a committed reader from a path-opened store, Mauve.Storage MUST
+reopen the canonical store-root path without following symbolic links and
+compare it with the retained root descriptor using backend-aware identity. A
+missing, replaced, or symlinked root MUST fail with `MS-STORAGE-0007`.
+Descriptor-rooted stores MUST NOT treat `StorageStore.RootPath` as authority;
+their operations remain rooted at the retained descriptor.
+
+**Acceptance:** Storage component tests replace a path-opened store root with
+another directory and a symlink, assert reader verification fails while
+descriptor-rooted reads remain available, and assert verification succeeds
+after restoring the original root. A descriptor-rooted store whose label is a
+symlink continues to verify through its retained root.
+
+**Security:** Reopening is a point-in-time no-link identity check. It does not
+freeze ancestors or prevent replacement after verification; callers MUST
+retain descriptor-rooted operations and protect against uncoordinated
+same-user mutation.
+
+### FEAT-21-034 - Selected entry pin verification
+
+A complete-tree snapshot reader MAY verify that a retained regular-file or
+directory handle matches its no-link snapshot path. The check MUST compare
+filesystem and inode identity and metadata, reopen the path after comparison,
+and reject missing, replaced, wrong-type or linked entries with
+`MS-STORAGE-0007`. It MUST honor cancellation and reject use after disposal.
+Delta trees and btrfs filesystems MUST report this verification unavailable:
+distinct btrfs subvolumes can contain entries with identical inode and device
+numbers. Callers MUST use an independently verified alternative on those
+filesystems rather than relying on these identifiers.
+
+**Acceptance:** Storage component tests verify matching file and directory
+handles, reject substitutions and symbolic links, and succeed after restoring
+the originals. They cover cancellation and disposal. Privileged btrfs tests
+show that entry-pin verification is unavailable for both btrfs and reflink
+backends on a btrfs filesystem.
+
+**Security:** A successful check is a point-in-time comparison, not content
+authentication. It cannot detect replacement before the first pin, replacement
+after verification, or writes through a retained descriptor; callers MUST
+prevent uncoordinated store mutation and retain the reader and handles.
 
 ## Metrics Impact
 

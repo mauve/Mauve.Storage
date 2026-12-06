@@ -53,6 +53,17 @@ public sealed class SnapshotStore
         _store = store;
     }
 
+    internal enum CommitPhase
+    {
+        BeforeMetadataWrite,
+        BeforeActiveSync,
+        BeforeCommittedSync,
+        BeforeRollbackRename,
+        BeforeRollbackSync,
+    }
+
+    internal Action<CommitPhase>? CommitTestHook { get; set; }
+
     /// <summary>
     /// Creates a writable snapshot <paramref name="key"/> on top of committed <paramref name="parent"/>
     /// (or empty). The snapshot is protected by <paramref name="lease"/> and removed when the returned
@@ -216,6 +227,7 @@ public sealed class SnapshotStore
         ArgumentNullException.ThrowIfNull(lease);
         lease.ThrowIfInvalid(_store);
         using var guard = _store.EnterShared(cancellationToken);
+        using var names = LockNames(cancellationToken);
         var id = TryResolve(_store.Layout.Active, key) ?? throw new StorageException(StorageErrorCodes.NotFound, $"active snapshot '{key}' does not exist");
         lease.ProtectSnapshot(id);
         var parentId = ReadParentId(id);
@@ -229,6 +241,7 @@ public sealed class SnapshotStore
     public ValueTask<SnapshotInfo?> StatAsync(SnapshotKey key, CancellationToken cancellationToken = default)
     {
         using var guard = _store.EnterShared(cancellationToken);
+        using var names = LockNames(cancellationToken);
         return ValueTask.FromResult(ReadInfo(key));
     }
 
@@ -247,6 +260,7 @@ public sealed class SnapshotStore
     {
         List<SnapshotInfo> result = [];
         using (_store.EnterShared(cancellationToken))
+        using (LockNames(cancellationToken))
         {
             foreach (var (kind, key, _) in EnumerateNames())
             {
@@ -322,7 +336,7 @@ public sealed class SnapshotStore
                 }
 
                 cancellationToken.ThrowIfCancellationRequested();
-                return new SnapshotReader(_store, lease, roots, delta);
+                return new SnapshotReader(_store, lease, key, ids, roots, delta);
             }
             catch
             {
@@ -358,6 +372,7 @@ public sealed class SnapshotStore
     public ValueTask<SnapshotDiff> OpenDiffAsync(SnapshotKey key, CancellationToken cancellationToken = default)
     {
         using var guard = _store.EnterShared(cancellationToken);
+        using var names = LockNames(cancellationToken);
         var id = TryResolve(_store.Layout.Active, key) ?? TryResolve(_store.Layout.Committed, key) ??
             throw new StorageException(StorageErrorCodes.NotFound, $"active or committed snapshot '{key}' does not exist");
         return new ValueTask<SnapshotDiff>(SnapshotDiff.Open(_store, id));
@@ -394,36 +409,80 @@ public sealed class SnapshotStore
         RemoveDirectory(id);
     }
 
-    internal void Commit(ActiveSnapshot snapshot, SnapshotKey key, CancellationToken cancellationToken)
+    internal long Commit(ActiveSnapshot snapshot, SnapshotKey key, CancellationToken cancellationToken)
     {
         var snapshots = _store.Layout.Snapshots;
-        using (var directory = Fs.OpenDirectory(snapshots, snapshot.Id))
-        {
-            using (var data = Fs.OpenDirectory(directory, StorageBackend.DataName))
-            {
-                if (LibC.Syncfs(data.Value) != 0)
-                {
-                    throw Fs.LastError("syncfs", snapshot.Key.Value);
-                }
-            }
-
-            _store.BackendImplementation.Commit(directory);
-            var size = _store.BackendImplementation.GetUsage(directory);
-            Fs.WriteFileAtomic(directory, SizeName, System.Text.Encoding.ASCII.GetBytes(size.ToString(System.Globalization.CultureInfo.InvariantCulture)));
-            Fs.WriteFileAtomic(directory, KeyName, System.Text.Encoding.UTF8.GetBytes(key.Value));
-            Fs.WriteFileAtomic(directory, UsedName, []);
-            Fs.Fsync(directory);
-        }
-
         using var names = LockNames(cancellationToken);
         if (key != snapshot.Key)
         {
             ThrowIfKeyExists(key);
         }
 
-        Fs.Rename(_store.Layout.Active, snapshot.Key.Encode(), _store.Layout.Committed, key.Encode(), LibC.RenameNoReplace);
-        Fs.Fsync(_store.Layout.Active);
-        Fs.Fsync(_store.Layout.Committed);
+        using var directory = Fs.OpenDirectory(snapshots, snapshot.Id);
+        using (var data = Fs.OpenDirectory(directory, StorageBackend.DataName))
+        {
+            if (LibC.Syncfs(data.Value) != 0)
+            {
+                throw Fs.LastError("syncfs", snapshot.Key.Value);
+            }
+        }
+
+        snapshot.MarkCommitUncertain();
+        var renamed = false;
+        long size;
+        try
+        {
+            _store.BackendImplementation.Commit(directory);
+            CommitTestHook?.Invoke(CommitPhase.BeforeMetadataWrite);
+            size = _store.BackendImplementation.GetUsage(directory);
+            Fs.WriteFileAtomic(directory, SizeName, System.Text.Encoding.ASCII.GetBytes(size.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+            Fs.WriteFileAtomic(directory, KeyName, System.Text.Encoding.UTF8.GetBytes(key.Value));
+            Fs.WriteFileAtomic(directory, UsedName, []);
+            Fs.Fsync(directory);
+
+            Fs.Rename(_store.Layout.Active, snapshot.Key.Encode(), _store.Layout.Committed, key.Encode(), LibC.RenameNoReplace);
+            renamed = true;
+            CommitTestHook?.Invoke(CommitPhase.BeforeActiveSync);
+            Fs.Fsync(_store.Layout.Active);
+            CommitTestHook?.Invoke(CommitPhase.BeforeCommittedSync);
+            Fs.Fsync(_store.Layout.Committed);
+        }
+        catch (StorageException publicationFailure)
+        {
+            try
+            {
+                if (renamed)
+                {
+                    CommitTestHook?.Invoke(CommitPhase.BeforeRollbackRename);
+                    Fs.Rename(_store.Layout.Committed, key.Encode(), _store.Layout.Active, snapshot.Key.Encode(), LibC.RenameNoReplace);
+                }
+
+                CommitTestHook?.Invoke(CommitPhase.BeforeRollbackSync);
+                Fs.WriteFileAtomic(directory, KeyName, System.Text.Encoding.UTF8.GetBytes(snapshot.Key.Value));
+                Fs.Fsync(directory);
+                Fs.Fsync(_store.Layout.Active);
+                Fs.Fsync(_store.Layout.Committed);
+                _store.BackendImplementation.RollbackCommit(directory);
+                using var data = Fs.OpenDirectory(directory, StorageBackend.DataName);
+                if (LibC.Syncfs(data.Value) != 0)
+                {
+                    throw Fs.LastError("syncfs", snapshot.Key.Value);
+                }
+
+                snapshot.MarkCommitRolledBack();
+            }
+            catch (StorageException rollbackFailure)
+            {
+                throw new StorageException(StorageErrorCodes.IoFailed,
+                    $"commit of snapshot '{key}' failed and rollback could not be verified; publication is uncertain",
+                    innerException: new AggregateException(publicationFailure, rollbackFailure));
+            }
+
+            throw;
+        }
+
+        snapshot.MarkCommitted();
+        return size;
     }
 
     internal void RemoveOwned(SnapshotKind kind, SnapshotKey key, string id, Lease lease)
@@ -736,7 +795,15 @@ public sealed class SnapshotStore
 /// </summary>
 public sealed class ActiveSnapshot : IAsyncDisposable
 {
+    private const int Active = 0;
+    private const int Committed = 1;
+    private const int Released = 2;
+    private const int Disposed = 3;
+    private const int CommitUncertain = 4;
+    private const int CommitRolledBackOwned = 5;
+    private const int CommitRolledBackRetained = 6;
     private int _state;
+    private bool _removeAfterRollback;
 
     internal ActiveSnapshot(StorageStore store, SnapshotKey key, string id, SnapshotKey? parent, Lease lease)
     {
@@ -806,7 +873,7 @@ public sealed class ActiveSnapshot : IAsyncDisposable
         using var guard = Store.EnterShared(CancellationToken.None);
         var chain = Store.Snapshots.BuildChain(Id, includeSelf: true);
         var plan = Store.BackendImplementation.GetMountPlan(chain, writable: true, options ?? MountPlanOptions.Default);
-        return PinnedSnapshotMountPlan.Create(Store, chain, plan);
+        return PinnedSnapshotMountPlan.Create(Store, chain, plan, writable: true);
     }
 
     /// <summary>Mounts this snapshot at <paramref name="target"/> (root only). Dispose the result to unmount.</summary>
@@ -816,15 +883,16 @@ public sealed class ActiveSnapshot : IAsyncDisposable
     /// <summary>
     /// Commits the snapshot as immutable <paramref name="key"/> (which may equal <see cref="Key"/>). The handle
     /// can no longer be written; the committed snapshot stays protected by the lease until it is released.
+    /// A failed commit invalidates the handle if backend commit started. If rollback cannot be verified,
+    /// disposal retains the snapshot and the error reports uncertain publication.
     /// </summary>
     public ValueTask<SnapshotInfo> CommitAsync(SnapshotKey key, CancellationToken cancellationToken = default)
     {
         _ = key.Value;
         ThrowIfNotActive();
         using var guard = Store.EnterShared(cancellationToken);
-        Store.Snapshots.Commit(this, key, cancellationToken);
-        _state = 1;
-        return ValueTask.FromResult(new SnapshotInfo(key, SnapshotKind.Committed, Parent, DateTimeOffset.UtcNow, Store.Snapshots.CachedSize(Id)));
+        var size = Store.Snapshots.Commit(this, key, cancellationToken);
+        return ValueTask.FromResult(new SnapshotInfo(key, SnapshotKind.Committed, Parent, DateTimeOffset.UtcNow, size));
     }
 
     /// <summary>
@@ -834,9 +902,9 @@ public sealed class ActiveSnapshot : IAsyncDisposable
     /// </summary>
     public void Release()
     {
-        if (_state == 0)
+        if (_state == Active)
         {
-            _state = 2;
+            _state = Released;
         }
     }
 
@@ -851,7 +919,7 @@ public sealed class ActiveSnapshot : IAsyncDisposable
     /// <inheritdoc />
     public ValueTask DisposeAsync()
     {
-        if (Interlocked.Exchange(ref _state, 3) == 0)
+        if (Interlocked.Exchange(ref _state, Disposed) is Active or CommitRolledBackOwned)
         {
             using var guard = Store.EnterShared(CancellationToken.None);
             Store.Snapshots.RemoveOwned(SnapshotKind.Active, Key, Id, Lease);
@@ -862,14 +930,30 @@ public sealed class ActiveSnapshot : IAsyncDisposable
 
     internal Fd OpenData() => Fs.OpenDirectory(Store.Layout.Snapshots, Id + "/" + StorageBackend.DataName);
 
+    internal void MarkCommitUncertain()
+    {
+        _removeAfterRollback = _state == Active;
+        _state = CommitUncertain;
+    }
+
+    internal void MarkCommitRolledBack() =>
+        _state = _removeAfterRollback ? CommitRolledBackOwned : CommitRolledBackRetained;
+
+    internal void MarkCommitted() => _state = Committed;
+
     internal void ThrowIfNotActive()
     {
-        if (_state == 1)
+        if (_state == Committed)
         {
             throw new InvalidOperationException("The snapshot was committed.");
         }
 
-        ObjectDisposedException.ThrowIf(_state == 3, this);
+        if (_state is CommitUncertain or CommitRolledBackOwned or CommitRolledBackRetained)
+        {
+            throw new InvalidOperationException("The snapshot cannot be used after a failed commit.");
+        }
+
+        ObjectDisposedException.ThrowIf(_state == Disposed, this);
     }
 }
 
@@ -904,6 +988,20 @@ public sealed class ViewSnapshot : IAsyncDisposable
         _store.ThrowIfPathPlanUnavailable();
         using var guard = _store.EnterShared(CancellationToken.None);
         return _store.BackendImplementation.GetMountPlan(_store.Snapshots.BuildChain(Id, includeSelf: false), writable: false, (options ?? MountPlanOptions.Default) with { ReadOnly = true });
+    }
+
+    /// <summary>
+    /// Pins the committed view's mount directories beneath the open store. The view and
+    /// its lease must outlive the returned plan and any sandbox using it.
+    /// </summary>
+    public PinnedSnapshotMountPlan OpenPinnedMountPlan(MountPlanOptions? options = null)
+    {
+        ObjectDisposedException.ThrowIf(_disposed != 0, this);
+        using var guard = _store.EnterShared(CancellationToken.None);
+        var chain = _store.Snapshots.BuildChain(Id, includeSelf: false);
+        var plan = _store.BackendImplementation.GetMountPlan(
+            chain, writable: false, (options ?? MountPlanOptions.Default) with { ReadOnly = true });
+        return PinnedSnapshotMountPlan.Create(_store, chain, plan, writable: false);
     }
 
     /// <summary>Mounts the view read-only at <paramref name="target"/> (root only). Dispose the result to unmount.</summary>

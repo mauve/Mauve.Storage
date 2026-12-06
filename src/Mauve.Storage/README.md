@@ -44,6 +44,28 @@ and a pinned, statically linked libzstd. They never depend on `Mauve.Fleet`
 - **Mount plan:** a description of the mount for a snapshot. You can apply it
   in a `Mauve.Sandbox` mount namespace, or mount it directly as root.
 
+Active snapshots and committed views can open descriptor-pinned mount plans.
+A view plan is always read-only. Keep the snapshot or view, lease, store and
+plan alive through sandbox execution; pinning does not prevent other owners
+from mutating underlying data.
+
+A leased reader of a complete-tree snapshot can also open a regular-file or
+directory handle without following links for selective descriptor mounts.
+Keep the reader and store alive until those handles are no longer in use.
+Delta-tree entry handles are not supported.
+
+`SnapshotReader.VerifyPinnedRoots` checks the committed name, layout and data
+root identities within the opened store; its mount-plan overload also compares
+the ordered read-only mount roots with the reader's roots. For btrfs subvolume
+roots, comparisons also use the subvolume ID because different subvolumes can
+share inode and device numbers. This is a point-in-time check, not content
+authentication. Path-opened stores also verify the root path without following
+symlinks; descriptor-rooted stores use only the retained root descriptor.
+`VerifyPinnedEntry` separately compares selected file or directory handles
+with their no-link paths on supported complete-tree filesystems. It is
+unavailable on btrfs and delta trees, and does not authenticate content.
+Callers must still prevent uncoordinated store mutation.
+
 Unreferenced committed snapshots and blobs are a cache. Garbage collection
 removes unreachable active snapshots and temporary content, and evicts cached
 content in least-recently-used order only to meet the configured
@@ -131,6 +153,20 @@ var image = await layers.UnpackAsync(manifestLayers, new OciUnpackOptions { Poli
 
 Quotas, device nodes, and direct mounts fail closed when rootless; apply the
 mount plan in a rootless `Mauve.Sandbox` instead.
+
+#### Mapped rootless stores
+
+`Identity = StorageIdentity.MappedRootless` preserves ownership. The process
+must be uid 0 inside a non-initial user namespace whose maps were installed by
+`newuidmap`/`newgidmap`; otherwise opening fails. It keeps the rootless
+restrictions (`user.overlay.*` xattrs, no devices, no quotas, no direct
+mounts) but does not squash ownership, so `FullOci` unpacks and reflink clones
+keep nonzero owners and restrictive modes. A normalized fingerprint of the
+`uid_map` and `gid_map` is stored in the `ownership-profile` record and is
+checked on every open: a changed mapping, a non-mapped identity reopening a
+mapped store, and a mapped open of a store without a profile are all rejected.
+Use `eng/run-in-mapped-userns.sh` with `MAUVE_STORAGE_MAPPED_TESTS=1` to run
+the lane.
 
 ### Collect garbage
 

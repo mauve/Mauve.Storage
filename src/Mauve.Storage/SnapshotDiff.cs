@@ -153,7 +153,8 @@ public sealed class SnapshotDiff : IDisposable
             throw;
         }
 
-        return new SnapshotDiff(fds, delta, chain.Count > 1, store.IsRootless ? "user.overlay.opaque" : "trusted.overlay.opaque", !store.IsRootless);
+        return new SnapshotDiff(fds, delta, chain.Count > 1, store.IsRootless ? "user.overlay.opaque" : "trusted.overlay.opaque",
+            !store.IsRootless || store.MapsOwnership);
     }
 
     private IEnumerable<SnapshotChange> WalkDelta(WalkState state, List<string> components, Fd directory, int depth)

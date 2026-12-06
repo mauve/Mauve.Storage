@@ -261,7 +261,7 @@ public sealed record OciUnpackPolicy
     /// <summary>Resource limits. Defaults to <see cref="OciLayerLimits.Default"/>.</summary>
     public OciLayerLimits Limits { get; init; } = OciLayerLimits.Default;
 
-    /// <summary>Ownership handling. Rootless stores require <see cref="OwnershipMode.Squash"/>.</summary>
+    /// <summary>Ownership handling. Single-ID rootless stores require <see cref="OwnershipMode.Squash"/>.</summary>
     public OwnershipMode Ownership { get; init; } = OwnershipMode.Preserve;
 
     /// <summary>An optional ID shift applied with <see cref="OwnershipMode.Preserve"/>.</summary>

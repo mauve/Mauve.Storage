@@ -53,7 +53,10 @@ same storage, and the goal is to extract it with `Mauve.Sandbox` (ADR-0018).
 6. **Rootless through Mauve.Sandbox file operations.** Ownership changes,
    device nodes, privileged extended attributes, and tree clones for rootless
    stores run as bounded batches in a new launcher file-operation mode inside a
-   user namespace with the caller's ID map.
+   user namespace with the caller's ID map. Ownership-preserving rootless use
+   is `StorageIdentity.MappedRootless`: uid 0 in a non-initial user namespace
+   mapped by `newuidmap`/`newgidmap`, with the mapping fingerprint persisted
+   and enforced at open, so no native worker is needed for it.
 7. **Policy-driven unpacking.** Full OCI fidelity is the library default.
    Mauve.Fleet opts into `OciUnpackPolicy.Strict`, which keeps its previous
    behaviour (no set-user-ID bits, devices, FIFOs, or extended attributes).

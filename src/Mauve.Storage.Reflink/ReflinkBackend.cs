@@ -104,7 +104,7 @@ internal sealed class ReflinkStorageBackend(BackendContext context, StorageCapab
         CreateData(snapshotDirectory, quotaBytes);
         using var source = Fs.OpenDirectory(parentDirectory, DataName);
         using var destination = Fs.OpenDirectory(snapshotDirectory, DataName);
-        new TreeCloner(preserveOwnership: !Context.Rootless, allowCopy: Capabilities.HasFlag(StorageCapabilities.CopyFallback))
+        new TreeCloner(preserveOwnership: !Context.Rootless || Context.MappedOwnership, allowCopy: Capabilities.HasFlag(StorageCapabilities.CopyFallback))
             .CloneContents(source, destination, cancellationToken);
     }
 
