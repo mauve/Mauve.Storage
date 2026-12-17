@@ -1,0 +1,144 @@
+name: Stage NuGet release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: vars.RELEASE_HOSTED_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          dotnet-version: |
+            10.0.404
+            11.0.100
+      - name: Restore Governance Tool
+        run: dotnet tool restore --configfile NuGet.Config
+      - name: Validate release tag and notes
+        id: release
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          mkdir -p artifacts/release
+          version="$(dotnet tool run governance -- maintainer release notes . "$TAG" --output artifacts/release/release-notes.md)"
+          git merge-base --is-ancestor HEAD origin/main
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Require a protected staging environment
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/environments/nuget-staging" |
+            jq -e 'any(.protection_rules[]?; .type == "required_reviewers" and (.reviewers | length) > 0) and
+                   (.deployment_branch_policy.custom_branch_policies == true or .deployment_branch_policy.protected_branches == true)' > /dev/null
+      - name: Verify and package
+        env:
+          PACKAGE_VERSION: ${{ steps.release.outputs.version }}
+          PACKAGE_OUTPUT: ${{ github.workspace }}/artifacts/release-packages
+        run: |
+          bash scripts/verify.sh
+          cp artifacts/release-packages/* artifacts/release/
+          cp docs/validation-gaps.md artifacts/release/
+      - name: Create dependency evidence
+        run: |
+          dotnet package list --project Mauve.Storage.slnx --no-restore --include-transitive --format json > artifacts/release/dependencies.json
+          dotnet package list --project Mauve.Storage.slnx --no-restore --include-transitive --vulnerable --format json > artifacts/release/vulnerabilities.json
+          cd artifacts/release
+          sha256sum ./*.nupkg ./*.snupkg ./*.json ./validation-gaps.md ./release-notes.md > SHA256SUMS
+      - name: Attest release bundle
+        uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3
+        with:
+          subject-path: artifacts/release/*
+      - name: Upload release bundle
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-bundle
+          path: artifacts/release/
+          if-no-files-found: warn
+          retention-days: 90
+
+  stage:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: nuget-staging
+    permissions:
+      contents: read
+      id-token: write
+      attestations: read
+    steps:
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          dotnet-version: '11.0.100'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-bundle
+          path: release
+      - name: Verify release bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          cd release
+          gh attestation verify SHA256SUMS --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml"
+          sha256sum --check SHA256SUMS
+          for package in "Mauve.Storage.$VERSION.nupkg" "Mauve.Storage.Btrfs.$VERSION.nupkg" "Mauve.Storage.Oci.$VERSION.nupkg" "Mauve.Storage.Overlay.$VERSION.nupkg" "Mauve.Storage.Reflink.$VERSION.nupkg"; do
+            gh attestation verify "$package" --repo "$GITHUB_REPOSITORY" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml"
+          done
+      - name: Request staging-only credential
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1
+        id: login
+        with:
+          user: mauvezero
+      - name: Stage packages and symbols
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          for package in "Mauve.Storage.$VERSION.nupkg" "Mauve.Storage.Btrfs.$VERSION.nupkg" "Mauve.Storage.Oci.$VERSION.nupkg" "Mauve.Storage.Overlay.$VERSION.nupkg" "Mauve.Storage.Reflink.$VERSION.nupkg"; do
+            dotnet package stage push "release/$package" --source https://api.nuget.org/v3/index.json \
+              --group "mauve-storage-$VERSION"
+          done
+
+  draft:
+    needs: [build, stage]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-bundle
+          path: release
+      - name: Create draft GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          cd release
+          sha256sum --check SHA256SUMS
+          flags=()
+          if [[ "$VERSION" == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "$TAG" ./*.nupkg ./*.snupkg ./*.json ./validation-gaps.md ./release-notes.md ./SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "$TAG" --notes-file release-notes.md "${flags[@]}"

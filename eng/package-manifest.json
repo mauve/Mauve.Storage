@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "packages": [
+    {
+      "id": "Mauve.Storage",
+      "requireSymbols": true,
+      "requireLicenseFile": true,
+      "licenseExpression": "MIT",
+      "requireRepositoryCommit": true,
+      "repositoryUrl": "https://github.com/mauve/Mauve.Storage",
+      "requiredFiles": [
+        "lib/net10.0/Mauve.Storage.dll",
+        "llms.txt"
+      ],
+      "dependencies": [
+        {
+          "id": "Mauve.Sandbox",
+          "version": "0.1.0"
+        },
+        {
+          "id": "Microsoft.Extensions.Logging.Abstractions",
+          "version": "10.0.0"
+        }
+      ]
+    },
+    {
+      "id": "Mauve.Storage.Btrfs",
+      "requireSymbols": true,
+      "requireLicenseFile": true,
+      "licenseExpression": "MIT",
+      "requireRepositoryCommit": true,
+      "repositoryUrl": "https://github.com/mauve/Mauve.Storage",
+      "requiredFiles": [
+        "lib/net10.0/Mauve.Storage.Btrfs.dll",
+        "llms.txt"
+      ],
+      "dependencies": [
+        {
+          "id": "Mauve.Storage",
+          "version": "$VERSION"
+        }
+      ]
+    },
+    {
+      "id": "Mauve.Storage.Oci",
+      "requireSymbols": true,
+      "requireLicenseFile": true,
+      "licenseExpression": "MIT",
+      "requireRepositoryCommit": true,
+      "repositoryUrl": "https://github.com/mauve/Mauve.Storage",
+      "requiredFiles": [
+        "lib/net10.0/Mauve.Storage.Oci.dll",
+        "llms.txt"
+      ],
+      "dependencies": [
+        {
+          "id": "Mauve.Storage",
+          "version": "$VERSION"
+        }
+      ]
+    },
+    {
+      "id": "Mauve.Storage.Overlay",
+      "requireSymbols": true,
+      "requireLicenseFile": true,
+      "licenseExpression": "MIT",
+      "requireRepositoryCommit": true,
+      "repositoryUrl": "https://github.com/mauve/Mauve.Storage",
+      "requiredFiles": [
+        "lib/net10.0/Mauve.Storage.Overlay.dll",
+        "llms.txt"
+      ],
+      "dependencies": [
+        {
+          "id": "Mauve.Storage",
+          "version": "$VERSION"
+        }
+      ]
+    },
+    {
+      "id": "Mauve.Storage.Reflink",
+      "requireSymbols": true,
+      "requireLicenseFile": true,
+      "licenseExpression": "MIT",
+      "requireRepositoryCommit": true,
+      "repositoryUrl": "https://github.com/mauve/Mauve.Storage",
+      "requiredFiles": [
+        "lib/net10.0/Mauve.Storage.Reflink.dll",
+        "llms.txt"
+      ],
+      "dependencies": [
+        {
+          "id": "Mauve.Storage",
+          "version": "$VERSION"
+        }
+      ]
+    }
+  ]
+}

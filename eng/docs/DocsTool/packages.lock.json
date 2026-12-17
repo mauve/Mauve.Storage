@@ -1,0 +1,34 @@
+{
+  "version": 2,
+  "dependencies": {
+    "net11.0": {
+      "Mauve.Cli": {
+        "type": "Direct",
+        "requested": "[1.2.0, )",
+        "resolved": "1.2.0",
+        "contentHash": "kdlPwJ1A8hv+pGwXSJp0lECx0RG8Dn1BHzNX1fuAzwGkESNZZ3hG8XZJG1dAaQ6+TgcFYoL2r3q4iSdPrk5Q2Q=="
+      },
+      "Mauve.Cli.Generators": {
+        "type": "Direct",
+        "requested": "[1.2.0, )",
+        "resolved": "1.2.0",
+        "contentHash": "+uZUqqWT24fc5jDZX/Zyn2nEkTIHFS8RWsI5Ta4raaDj88KYUMy5pQ+mV/2dxLjF5exhigVrToiO6x+hmvJRAQ==",
+        "dependencies": {
+          "Mauve.Cli": "[1.2.0]"
+        }
+      },
+      "Mauve.Governance.Logging.Analyzers": {
+        "type": "Direct",
+        "requested": "[0.22.0, )",
+        "resolved": "0.22.0",
+        "contentHash": "8yx1+HJW471nWAWqyEWix9c+onZ7ae9j8GIwg6fd+yLMEGYncPEWN5YyOCmuYMfkEnCr9A5U8KgGpcpQYSXsDw=="
+      },
+      "Microsoft.CodeAnalysis.BannedApiAnalyzers": {
+        "type": "Direct",
+        "requested": "[5.6.0, )",
+        "resolved": "5.6.0",
+        "contentHash": "Kcobt3pnOdO0A+6CKiMHZdTEluJpsfxiV20axtZdmfBQnDmiWTKPJADlgAfdTuKNAnVarrkJa0UEGwuOo91muw=="
+      }
+    }
+  }
+}

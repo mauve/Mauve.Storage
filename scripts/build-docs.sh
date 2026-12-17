@@ -46,6 +46,10 @@ cp "$source_dir/src/Mauve.Storage.Btrfs/bin/Release/net10.0/Mauve.Storage.Btrfs.
 (cd "$source_dir" && dotnet build src/Mauve.Storage.Reflink/Mauve.Storage.Reflink.csproj -c Release)
 cp "$source_dir/src/Mauve.Storage.Reflink/bin/Release/net10.0/Mauve.Storage.Reflink.dll" \
    "$source_dir/src/Mauve.Storage.Reflink/bin/Release/net10.0/Mauve.Storage.Reflink.xml" "$staging/bin/"
+# Referenced assemblies let docfx resolve the Mauve.Sandbox types used in the public API.
+sandbox_version="$(sed -n 's|.*Include="Mauve.Sandbox" Version="\([^"]*\)".*|\1|p' "$source_dir/Directory.Packages.props")"
+package_root="$(cd "$source_dir" && dotnet msbuild src/Mauve.Storage/Mauve.Storage.csproj -getProperty:NuGetPackageRoot | tr -d '[:space:]')"
+cp "$package_root/mauve.sandbox/$sandbox_version/lib/net10.0/Mauve.Sandbox.dll" "$staging/bin/"
 
 # The site configuration, template, tooling and llms.txt fallback come from this repository.
 cp "$root/eng/docs/docfx.json" "$staging/"
