@@ -12,11 +12,18 @@ namespace Mauve.Storage.Tests;
 /// </summary>
 public sealed class RootlessStorageTests
 {
-    private static readonly string LauncherPath = typeof(RootlessStorageTests).Assembly
-        .GetCustomAttributes<AssemblyMetadataAttribute>()
-        .Single(attribute => attribute.Key == "SandboxLauncherPath").Value!;
+    private static readonly string LauncherPath = Path.Join(
+        AppContext.BaseDirectory,
+        "runtimes",
+        typeof(RootlessStorageTests).Assembly
+            .GetCustomAttributes<AssemblyMetadataAttribute>()
+            .Single(attribute => attribute.Key == "SandboxLauncherArchitecture").Value,
+        "native",
+        "mauve-sandbox-launcher");
 
-    [FeatureFact("FEAT-21", "FEAT-21-024", Requires = StorageTestLane.Mapped)]
+    [Fact(Requires = StorageTestLane.Mapped)]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-024")]
     public async Task Pinned_committed_overlay_view_is_mounted_read_only_in_a_mapped_sandbox()
     {
         var test = await TestStore.CreateAsync(StorageBackendKind.Overlay).ConfigureAwait(false);
@@ -68,7 +75,9 @@ public sealed class RootlessStorageTests
         Assert.Equal("top"u8.ToArray(), reader.ReadFile("etc/a", 3));
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-031", Requires = StorageTestLane.Mapped)]
+    [Fact(Requires = StorageTestLane.Mapped)]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-031")]
     public async Task Pinned_full_tree_entries_mount_without_exposing_siblings()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -128,7 +137,9 @@ public sealed class RootlessStorageTests
         Assert.Equal("selected"u8.ToArray(), reader.ReadFile("file", 8));
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-016", Requires = StorageTestLane.Rootless)]
+    [Fact(Requires = StorageTestLane.Rootless)]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-016")]
     public async Task A_rootless_overlay_container_runs_in_a_rootless_sandbox_and_commits_its_changes()
     {
         var test = await TestStore.CreateAsync(StorageBackendKind.Overlay).ConfigureAwait(false);

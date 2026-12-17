@@ -4,7 +4,9 @@ namespace Mauve.Storage.Tests;
 
 public sealed class BlobStoreTests
 {
-    [FeatureFact("FEAT-21", "FEAT-21-002")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-002")]
     public async Task Ingest_verifies_and_publishes_content()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -23,7 +25,9 @@ public sealed class BlobStoreTests
         Assert.Equal(content, copy.ToArray());
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-002")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-002")]
     public async Task Ingest_rejects_a_digest_mismatch_without_publishing()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -38,7 +42,9 @@ public sealed class BlobStoreTests
         Assert.Empty(Directory.EnumerateFiles(Path.Combine(test.Directory, "store", "ingest")));
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-002")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-002")]
     public async Task Ingest_rejects_content_longer_than_declared()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -52,7 +58,9 @@ public sealed class BlobStoreTests
         Assert.Null(await test.Store.Blobs.TryGetAsync(Digest.Compute(content)).ConfigureAwait(false));
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-002")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-002")]
     public async Task Writer_computes_the_digest_of_unknown_content()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -69,7 +77,9 @@ public sealed class BlobStoreTests
         Assert.Contains(info, await ToListAsync(test.Store.Blobs.ListAsync()).ConfigureAwait(false));
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-002")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-002")]
     public async Task Verification_detects_a_corrupted_blob()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -86,7 +96,9 @@ public sealed class BlobStoreTests
         Assert.Equal(StorageErrorCodes.DigestMismatch, error.Code);
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-014")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-014")]
     public async Task Eviction_keeps_leased_and_referenced_blobs_and_removes_the_rest()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -116,7 +128,9 @@ public sealed class BlobStoreTests
         Assert.Null(await test.Store.Blobs.TryGetAsync(orphan).ConfigureAwait(false));
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-002")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-002")]
     public async Task Concurrent_ingests_of_one_digest_from_separate_store_instances_publish_one_blob()
     {
         var first = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -142,7 +156,9 @@ public sealed class BlobStoreTests
         Assert.Equal(new BlobInfo(digest, content.Length), await second.Store.Blobs.TryGetAsync(digest, verify: true).ConfigureAwait(false));
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-002")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-002")]
     public async Task A_cancelled_ingest_leaves_no_temporary_file_and_publishes_nothing()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);

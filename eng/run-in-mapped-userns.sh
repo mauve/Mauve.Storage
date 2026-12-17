@@ -10,7 +10,7 @@
 set -euo pipefail
 
 if [ "$#" -eq 0 ]; then
-    echo "[MF-BUILD-0001] usage: $0 command [argument...]" >&2
+    echo "[MS-STORAGE-0101] usage: $0 command [argument...]" >&2
     exit 64
 fi
 
@@ -29,7 +29,7 @@ range() {
 subuid="$(range "$uid" /etc/subuid)"
 subgid="$(range "$uid" /etc/subgid)"
 if [ -z "$subuid" ] || [ -z "$subgid" ]; then
-    echo "[MF-BUILD-0026] $user needs at least 65535 ids in /etc/subuid and /etc/subgid" >&2
+    echo "[MS-STORAGE-0105] $user needs at least 65535 ids in /etc/subuid and /etc/subgid" >&2
     exit 69
 fi
 

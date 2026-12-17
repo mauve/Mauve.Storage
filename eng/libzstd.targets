@@ -39,9 +39,9 @@
           BeforeTargets="PrepareForILLink"
           Condition="$([MSBuild]::IsOSPlatform('Linux')) and '$(PublishAot)' == 'true' and '$(RuntimeIdentifier)' != '' and '$(DesignTimeBuild)' != 'true'">
     <Error Condition="'$(RuntimeIdentifier)' != 'linux-x64' and '$(RuntimeIdentifier)' != 'linux-arm64' and '$(RuntimeIdentifier)' != 'linux-musl-x64' and '$(RuntimeIdentifier)' != 'linux-musl-arm64'"
-           Text="[MF-BUILD-0004] zstd Native AOT linking requires a supported Linux runtime identifier." />
+           Text="[MS-STORAGE-0104] zstd Native AOT linking requires a supported Linux runtime identifier." />
     <Error Condition="'$(MauveZstdStaticLibrary)' == '' or !Exists('$(MauveZstdStaticLibrary)')"
-           Text="[MF-BUILD-0002] The zstd static library is missing. For linux-musl-* publishes, pass MauveZstdStaticLibrary from the musl Docker build." />
+           Text="[MS-STORAGE-0102] The zstd static library is missing. For linux-musl-* publishes, pass MauveZstdStaticLibrary from the musl Docker build." />
   </Target>
 
   <Target Name="CopyMauveZstdSharedLibrary"

@@ -10,7 +10,9 @@ namespace Mauve.Storage.Tests;
 /// </summary>
 public sealed class MappedStorageTests
 {
-    [FeatureFact("FEAT-21", "FEAT-21-016", Requires = StorageTestLane.Mapped)]
+    [Fact(Requires = StorageTestLane.Mapped)]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-016")]
     public async Task Nonzero_ownership_and_restrictive_modes_survive_unpack_and_clone()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -36,7 +38,9 @@ public sealed class MappedStorageTests
         }
     }
 
-    [FeatureTheory("FEAT-21", "FEAT-21-016", Requires = StorageTestLane.Mapped)]
+    [Theory(Requires = StorageTestLane.Mapped)]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-016")]
     [InlineData(StorageBackendKind.Reflink)]
     [InlineData(StorageBackendKind.Overlay)]
     public async Task Mapped_nonzero_owner_content_survives_commit_read_export_and_removal(StorageBackendKind backend)
@@ -90,7 +94,9 @@ public sealed class MappedStorageTests
         Assert.Null(await test.Store.Snapshots.StatAsync(key).ConfigureAwait(false));
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-016", Requires = StorageTestLane.Mapped)]
+    [Fact(Requires = StorageTestLane.Mapped)]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-016")]
     public async Task A_mapped_store_cannot_be_reopened_under_another_identity()
     {
         var directory = TestStore.CreateDirectory();
@@ -114,7 +120,9 @@ public sealed class MappedStorageTests
         }
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-016", Requires = StorageTestLane.NonRoot)]
+    [Fact(Requires = StorageTestLane.NonRoot)]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-016")]
     public async Task Mapped_identity_is_rejected_outside_a_user_namespace_root()
     {
         var directory = TestStore.CreateDirectory();

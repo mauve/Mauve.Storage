@@ -9,7 +9,9 @@ public sealed class OciLayerStoreTests
 
     internal static OciUnpackPolicy PortableStrict => OciUnpackPolicy.Strict;
 
-    [FeatureTheory("FEAT-21", "FEAT-21-010")]
+    [Theory]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-010")]
     [InlineData(StorageBackendKind.Reflink, OciCompression.Gzip)]
     [InlineData(StorageBackendKind.Reflink, OciCompression.Zstd)]
     [InlineData(StorageBackendKind.Overlay, OciCompression.Uncompressed)]
@@ -41,7 +43,9 @@ public sealed class OciLayerStoreTests
         Assert.Equal(image.SnapshotKey, (await test.Store.Snapshots.StatAsync(container.Key).ConfigureAwait(false))!.Parent);
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-010")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-010")]
     public async Task Reused_chain_keeps_all_layer_blobs_leased_until_the_caller_releases_them()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -72,7 +76,9 @@ public sealed class OciLayerStoreTests
         Assert.Null(await test.Store.Blobs.TryGetAsync(second.Descriptor.Digest).ConfigureAwait(false));
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-010")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-010")]
     public async Task Reused_chain_rejects_a_blob_removed_after_its_original_lease_ended()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -96,7 +102,9 @@ public sealed class OciLayerStoreTests
         Assert.NotNull(await test.Store.Snapshots.StatAsync(image.SnapshotKey).ConfigureAwait(false));
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-010")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-010")]
     public async Task Reused_chain_rejects_a_blob_whose_size_has_changed()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -117,7 +125,9 @@ public sealed class OciLayerStoreTests
         Assert.NotNull(await test.Store.Snapshots.StatAsync(image.SnapshotKey).ConfigureAwait(false));
     }
 
-    [FeatureTheory("FEAT-21", "FEAT-21-012")]
+    [Theory]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-012")]
     [InlineData(DigestAlgorithm.Sha256, true)]
     [InlineData(DigestAlgorithm.Sha256, false)]
     [InlineData(DigestAlgorithm.Sha512, true)]
@@ -145,7 +155,9 @@ public sealed class OciLayerStoreTests
         Assert.Empty(await BlobStoreTests.ToListAsync(test.Store.Snapshots.ListAsync()).ConfigureAwait(false));
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-012")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-012")]
     public async Task Unpack_accepts_a_valid_sha512_compressed_blob()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -163,7 +175,9 @@ public sealed class OciLayerStoreTests
         Assert.Equal("valid", (await FlattenAsync(test, image.SnapshotKey).ConfigureAwait(false))["a"]);
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-012")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-012")]
     public async Task Rejects_a_layer_whose_content_does_not_match_its_diff_id()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -179,7 +193,9 @@ public sealed class OciLayerStoreTests
         Assert.Empty(await BlobStoreTests.ToListAsync(test.Store.Snapshots.ListAsync()).ConfigureAwait(false));
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-010")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-010")]
     public async Task A_permissively_unpacked_chain_cannot_bypass_strict_policy()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -194,7 +210,9 @@ public sealed class OciLayerStoreTests
         Assert.Equal(StorageErrorCodes.LayerRejected, error.Code);
     }
 
-    [FeatureTheory("FEAT-21", "FEAT-21-010", Requires = StorageTestLane.Mapped)]
+    [Theory(Requires = StorageTestLane.Mapped)]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-010")]
     [InlineData(StorageBackendKind.Reflink)]
     [InlineData(StorageBackendKind.Overlay)]
     public async Task A_squashed_chain_is_not_reused_for_mapped_ownership(StorageBackendKind backend)
@@ -224,7 +242,9 @@ public sealed class OciLayerStoreTests
         _ = Assert.Single(await BlobStoreTests.ToListAsync(test.Store.Snapshots.ListAsync()).ConfigureAwait(false));
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-012")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-012")]
     public async Task A_cached_chain_cannot_hide_a_mismatched_compressed_layer()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -241,7 +261,9 @@ public sealed class OciLayerStoreTests
         Assert.Equal(StorageErrorCodes.DigestMismatch, error.Code);
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-010")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-010")]
     public async Task A_cached_chain_cannot_bypass_a_stricter_entry_limit()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -257,7 +279,9 @@ public sealed class OciLayerStoreTests
         Assert.Equal(StorageErrorCodes.LimitExceeded, error.Code);
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-010")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-010")]
     public async Task A_chain_without_provenance_is_not_reused_or_overwritten()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -283,7 +307,9 @@ public sealed class OciLayerStoreTests
         _ = Assert.Single(await BlobStoreTests.ToListAsync(test.Store.Snapshots.ListAsync()).ConfigureAwait(false));
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-012")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-012")]
     public async Task Rejects_corrupted_compressed_content_with_a_stable_code()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -299,7 +325,9 @@ public sealed class OciLayerStoreTests
         Assert.Equal(StorageErrorCodes.DecompressionFailed, error.Code);
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-010")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-010")]
     public async Task Rejects_unsupported_media_types_and_missing_blobs()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -316,7 +344,9 @@ public sealed class OciLayerStoreTests
         Assert.Equal(StorageErrorCodes.NotFound, missing.Code);
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-019")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-019")]
     public async Task Lazy_materialization_fails_closed()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -341,7 +371,9 @@ public sealed class OciLayerStoreTests
         "symlink-parent",
     ];
 
-    [FeatureTheory("FEAT-21", "FEAT-21-011")]
+    [Theory]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-011")]
     [MemberData(nameof(StrictRejections))]
     public async Task Strict_policy_rejects_unsafe_entries(string scenario)
     {
@@ -369,7 +401,9 @@ public sealed class OciLayerStoreTests
         Assert.Empty(await BlobStoreTests.ToListAsync(test.Store.Snapshots.ListAsync()).ConfigureAwait(false));
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-011")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-011")]
     public async Task Strict_policy_rewrites_contained_absolute_symlinks_and_masks_modes()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -391,7 +425,9 @@ public sealed class OciLayerStoreTests
         Assert.Equal(0x180u, changes["secret"].Metadata!.Mode & 0xFFF);
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-010")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-010")]
     public async Task Enforces_per_layer_limits()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -406,7 +442,9 @@ public sealed class OciLayerStoreTests
         Assert.Equal(StorageErrorCodes.LimitExceeded, error.Code);
     }
 
-    [FeatureTheory("FEAT-21", "FEAT-21-013")]
+    [Theory]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-013")]
     [InlineData(StorageBackendKind.Reflink, OciCompression.Gzip)]
     [InlineData(StorageBackendKind.Overlay, OciCompression.Zstd)]
     public async Task Commits_a_container_to_a_reusable_layer_and_blob(StorageBackendKind backend, OciCompression compression)
@@ -468,7 +506,9 @@ public sealed class OciLayerStoreTests
         Assert.False(tree.ContainsKey("etc/b"));
     }
 
-    [FeatureTheory("FEAT-21", "FEAT-21-010")]
+    [Theory]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-010")]
     [InlineData("trusted.secret")]
     [InlineData("user.overlay.opaque")]
     [InlineData("security.selinux")]
@@ -486,7 +526,9 @@ public sealed class OciLayerStoreTests
         Assert.Empty(await BlobStoreTests.ToListAsync(test.Store.Snapshots.ListAsync()).ConfigureAwait(false));
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-010")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-010")]
     public async Task Disallowed_extended_attributes_can_be_dropped_and_exact_allow_list_entries_are_not_prefixes()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -504,7 +546,9 @@ public sealed class OciLayerStoreTests
         Assert.Equal("1"u8.ToArray(), attributes["user.exact"]);
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-010")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-010")]
     public async Task Full_fidelity_keeps_what_the_strict_profile_strips()
     {
         var layer = await new LayerBuilder()
@@ -523,7 +567,9 @@ public sealed class OciLayerStoreTests
         Assert.Equal("usr/target", strict["link"].LinkTarget);
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-010")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-010")]
     public void Id_shifts_map_into_the_host_range_and_reject_ids_outside_it()
     {
         var shift = new OciIdShift(100_000, 65_536);
@@ -538,7 +584,9 @@ public sealed class OciLayerStoreTests
         OciUnpackPolicy.Strict.Validate();
     }
 
-    [FeatureTheory("FEAT-21", "FEAT-21-013")]
+    [Theory]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-013")]
     [InlineData(StorageBackendKind.Reflink)]
     [InlineData(StorageBackendKind.Overlay)]
     public async Task Exports_a_snapshot_diff_as_a_deterministic_layer(StorageBackendKind backend)
@@ -587,7 +635,9 @@ public sealed class OciLayerStoreTests
         Assert.DoesNotContain("etc/b", names);
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-013")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-013")]
     public async Task Reserved_keys_are_rejected_for_containers()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);

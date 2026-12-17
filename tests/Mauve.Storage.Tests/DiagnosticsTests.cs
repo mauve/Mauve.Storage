@@ -10,7 +10,9 @@ public sealed class DiagnosticsTests
 {
     private static readonly string[] Severities = ["Critical", "Error", "Information", "Warning"];
 
-    [FeatureFact("FEAT-21", "FEAT-21-018")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-018")]
     public void Diagnostic_catalogue_is_complete_and_stable()
     {
         var codes = StorageErrorCodes.Definitions.Select(definition => definition.Code).ToArray();
@@ -32,7 +34,9 @@ public sealed class DiagnosticsTests
         });
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-018")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-018")]
     public void Exceptions_carry_their_code_in_the_message()
     {
         var exception = new StorageException(StorageErrorCodes.NotFound, "snapshot 'x' does not exist");
@@ -41,7 +45,9 @@ public sealed class DiagnosticsTests
         Assert.Equal("[MS-STORAGE-0004] snapshot 'x' does not exist", exception.Message);
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-018")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-018")]
     public async Task Meter_records_ingested_bytes_unpack_outcomes_and_reclaimed_bytes()
     {
         var measurements = new ConcurrentBag<(string Instrument, long Value, string? Tag)>();

@@ -3,13 +3,13 @@
 set -euo pipefail
 # shellcheck source=eng/common.sh
 source "$(dirname "$0")/common.sh"
-# shellcheck source=image/versions.env
-source "${repo_root}/image/versions.env"
+# shellcheck source=eng/versions.env
+source "${repo_root}/eng/versions.env"
 
 # Downloads and SHA-256-verifies the pinned zstd source tarball, caching it
 # under artifacts/cache. Prints the cached tarball's path.
 (($# == 0)) || {
-  printf '[MF-BUILD-0001] usage: %s\n' "$0" >&2
+  printf '[MS-STORAGE-0101] usage: %s\n' "$0" >&2
   exit 64
 }
 require_commands curl sha256sum
@@ -28,7 +28,7 @@ curl --connect-timeout 15 --max-time 300 --fail --silent --show-error --location
   --output "${partial}" "${ZSTD_URL}"
 if [[ "$(sha256_file "${partial}")" != "${ZSTD_SHA256}" ]]; then
   rm -f "${partial}"
-  printf '[MF-BUILD-0003] Checksum mismatch for zstd %s.\n' "${ZSTD_VERSION}" >&2
+  printf '[MS-STORAGE-0103] Checksum mismatch for zstd %s.\n' "${ZSTD_VERSION}" >&2
   exit 65
 fi
 mv "${partial}" "${tarball}"

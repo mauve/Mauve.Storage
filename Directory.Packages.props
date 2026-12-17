@@ -1,0 +1,18 @@
+<Project>
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <MauveGovernanceBuildVersion>0.22.0</MauveGovernanceBuildVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageVersion Include="Mauve.Governance.Build" Version="$(MauveGovernanceBuildVersion)" />
+    <PackageVersion Include="Mauve.Sandbox" Version="0.1.0" />
+    <PackageVersion Include="Mauve.Governance.Logging.Analyzers" Version="0.22.0" />
+    <PackageVersion Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="5.6.0" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.0" />
+    <PackageVersion Include="coverlet.collector" Version="6.0.4" />
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageVersion Include="xunit" Version="2.9.3" />
+    <PackageVersion Include="Mauve.Governance.Testing.XunitV2" Version="0.22.0" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.4" />
+  </ItemGroup>
+</Project>

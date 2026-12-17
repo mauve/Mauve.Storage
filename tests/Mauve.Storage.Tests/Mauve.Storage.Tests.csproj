@@ -13,15 +13,14 @@
   <Import Project="..\..\eng\libzstd.targets" />
 
   <ItemGroup>
-    <PackageReference Include="coverlet.collector" Version="6.0.4" />
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
-    <PackageReference Include="xunit" Version="2.9.3" />
-    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
-    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="5.6.0" PrivateAssets="all" />
-    <AdditionalFiles Include="..\..\BannedSymbols.txt" />
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="Mauve.Governance.Testing.XunitV2" />
+    <PackageReference Include="xunit.runner.visualstudio" />
   </ItemGroup>
 
-  <!-- FEAT-21-001: storage tests reference only Mauve.Storage* and Mauve.Sandbox projects. -->
+  <!-- FEAT-21-001: storage tests reference only Mauve.Storage* projects and the Mauve.Sandbox package. -->
   <ItemGroup>
     <ProjectReference Include="..\..\src\Mauve.Storage\Mauve.Storage.csproj" />
     <ProjectReference Include="..\..\src\Mauve.Storage.Oci\Mauve.Storage.Oci.csproj" />
@@ -37,12 +36,12 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <Using Include="Mauve.Governance.Testing.XunitV2" />
     <Using Include="Mauve.Storage.TestSupport" />
   </ItemGroup>
 
   <PropertyGroup>
     <SandboxLauncherArchitecture>$(NETCoreSdkRuntimeIdentifier)</SandboxLauncherArchitecture>
-    <SandboxLauncherPath Condition="'$(SandboxLauncherPath)' == ''">$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', '..', 'native', 'mauve-sandbox-launcher', 'bin', '$(Configuration)', '$(SandboxLauncherArchitecture)', 'mauve-sandbox-launcher'))</SandboxLauncherPath>
     <StoragePerformanceOutputDirectory Condition="'$(StoragePerformanceOutputDirectory)' == ''">$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', '..', 'artifacts', 'perf'))</StoragePerformanceOutputDirectory>
   </PropertyGroup>
 
@@ -52,17 +51,8 @@
       <_Parameter2>$(StoragePerformanceOutputDirectory)</_Parameter2>
     </AssemblyAttribute>
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
-      <_Parameter1>SandboxLauncherPath</_Parameter1>
-      <_Parameter2>$(SandboxLauncherPath)</_Parameter2>
+      <_Parameter1>SandboxLauncherArchitecture</_Parameter1>
+      <_Parameter2>$(SandboxLauncherArchitecture)</_Parameter2>
     </AssemblyAttribute>
   </ItemGroup>
-
-  <!-- FEAT-21-016: the rootless lane applies mount plans with the real sandbox launcher. -->
-  <Target Name="BuildLocalSandboxLauncher"
-          BeforeTargets="CoreCompile"
-          Condition="'$(MauveSandboxBuildLauncher)' != 'false' and '$(DesignTimeBuild)' != 'true'">
-    <MSBuild Projects="$(MSBuildThisFileDirectory)..\..\native\mauve-sandbox-launcher\mauve-sandbox-launcher.proj"
-             Targets="Build"
-             Properties="Configuration=$(Configuration);NativeRuntimeIdentifier=$(SandboxLauncherArchitecture)" />
-  </Target>
 </Project>

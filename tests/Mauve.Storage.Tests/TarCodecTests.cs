@@ -6,7 +6,9 @@ namespace Mauve.Storage.Tests;
 
 public sealed class TarCodecTests
 {
-    [FeatureFact("FEAT-21", "FEAT-21-010")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-010")]
     public async Task Round_trips_long_names_large_ids_and_binary_extended_attributes()
     {
         var longName = string.Join('/', Enumerable.Repeat("directory-name-segment", 12)) + "/file";
@@ -41,7 +43,9 @@ public sealed class TarCodecTests
         Assert.Equal(longName, entries[1].Header.LinkName);
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-013")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-013")]
     public async Task Output_is_deterministic()
     {
         var header = new TarHeader { Name = "a", Kind = TarEntryKind.RegularFile, Mode = 0x1A4, Size = 1 };
@@ -53,7 +57,9 @@ public sealed class TarCodecTests
         Assert.Equal(0, first.Length % 512);
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-010")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-010")]
     public async Task Rejects_a_corrupted_header_checksum()
     {
         var archive = await WriteAsync((new TarHeader { Name = "a", Kind = TarEntryKind.Directory, Mode = 0x1ED }, null)).ConfigureAwait(false);
@@ -62,7 +68,9 @@ public sealed class TarCodecTests
         _ = await Assert.ThrowsAnyAsync<Exception>(async () => await ReadAllAsync(archive).ConfigureAwait(false)).ConfigureAwait(false);
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-010")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-010")]
     public async Task Rejects_archives_truncated_inside_content()
     {
         var archive = await WriteAsync((new TarHeader { Name = "a", Kind = TarEntryKind.RegularFile, Mode = 0x1A4, Size = 2048 }, new byte[2048])).ConfigureAwait(false);
@@ -70,7 +78,9 @@ public sealed class TarCodecTests
         _ = await Assert.ThrowsAnyAsync<Exception>(async () => await ReadAllAsync(archive[..1024]).ConfigureAwait(false)).ConfigureAwait(false);
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-010")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-010")]
     public async Task Reads_archives_written_by_the_base_class_library()
     {
         using var output = new MemoryStream();
@@ -90,7 +100,9 @@ public sealed class TarCodecTests
         Assert.Equal("content"u8.ToArray(), entries[0].Content);
     }
 
-    [FeatureTheory("FEAT-21", "FEAT-21-012")]
+    [Theory]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-012")]
     [InlineData(1)]
     [InlineData(4_000_000)]
     public async Task Zstd_round_trips(int length)
@@ -107,7 +119,9 @@ public sealed class TarCodecTests
         Assert.Equal(content, output.ToArray());
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-012")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-012")]
     public async Task Zstd_rejects_truncated_frames()
     {
         var compressed = await LayerBuilder.CompressAsync(Encoding.ASCII.GetBytes(new string('z', 100_000)), OciCompression.Zstd).ConfigureAwait(false);
@@ -120,7 +134,9 @@ public sealed class TarCodecTests
     }
 
     // Single raw block "a"; the window descriptor byte encodes windowLog = 10 + (descriptor >> 3).
-    [FeatureTheory("FEAT-21", "FEAT-21-012")]
+    [Theory]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-012")]
     [InlineData(0x88, true)]
     [InlineData(0x90, false)]
     public async Task Zstd_frames_declaring_a_window_above_the_limit_are_rejected(byte windowDescriptor, bool accepted)

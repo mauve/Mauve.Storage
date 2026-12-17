@@ -6,7 +6,7 @@ set -euo pipefail
 # zstd's library-only Makefile target, disables zstd multithread support, and
 # installs only headers plus libzstd.a/libzstd.so into the requested prefix.
 usage() {
-  printf '[MF-BUILD-0001] usage: %s --source <tarball> --sha256 <hex> --cc <compiler> --output <dir> [--host <triplet>]\n' "$0" >&2
+  printf '[MS-STORAGE-0101] usage: %s --source <tarball> --sha256 <hex> --cc <compiler> --output <dir> [--host <triplet>]\n' "$0" >&2
   exit 64
 }
 
@@ -45,7 +45,7 @@ if [[ -f "${stamp}" && "$(<"${stamp}")" == "${expected_stamp}" &&
   exit 0
 fi
 printf '%s  %s\n' "${sha256}" "${source_tarball}" | sha256sum -c --status - || {
-  printf '[MF-BUILD-0003] Checksum mismatch for %s.\n' "${source_tarball}" >&2
+  printf '[MS-STORAGE-0103] Checksum mismatch for %s.\n' "${source_tarball}" >&2
   exit 65
 }
 

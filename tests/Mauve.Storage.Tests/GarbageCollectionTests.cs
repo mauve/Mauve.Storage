@@ -8,7 +8,9 @@ public sealed class GarbageCollectionTests
 {
     private static readonly GcOptions EvictEverything = new() { MinimumAge = TimeSpan.Zero, Eviction = new EvictionPolicy(0, 1) };
 
-    [FeatureFact("FEAT-21", "FEAT-21-030")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-030")]
     public async Task Snapshot_only_eviction_respects_lru_parents_references_leases_and_blobs()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -48,7 +50,9 @@ public sealed class GarbageCollectionTests
         Assert.Null(await test.Store.EvictOldestSnapshotAsync().ConfigureAwait(false));
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-030")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-030")]
     public async Task Snapshot_only_eviction_fails_without_deleting_when_last_use_metadata_is_missing()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -68,7 +72,9 @@ public sealed class GarbageCollectionTests
         Assert.NotNull(await test.Store.Snapshots.StatAsync(other).ConfigureAwait(false));
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-030")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-030")]
     public async Task Snapshot_only_eviction_rejects_malformed_reference_and_cancellation_without_deleting()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -91,7 +97,9 @@ public sealed class GarbageCollectionTests
         Assert.NotNull(await test.Store.Snapshots.StatAsync(key).ConfigureAwait(false));
     }
 
-    [FeatureTheory("FEAT-21", "FEAT-21-030")]
+    [Theory]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-030")]
     [InlineData(false)]
     [InlineData(true)]
     public async Task Snapshot_only_eviction_rejects_malformed_parent_metadata_without_deleting(bool cycle)
@@ -119,7 +127,9 @@ public sealed class GarbageCollectionTests
         Assert.NotNull(new FileInfo(Path.Combine(test.Directory, "store", "names", "committed", key.Encode())).LinkTarget);
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-030")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-030")]
     public async Task Snapshot_only_eviction_breaks_equal_last_use_ties_by_key()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -135,7 +145,9 @@ public sealed class GarbageCollectionTests
         Assert.Equal(later, await test.Store.EvictOldestSnapshotAsync().ConfigureAwait(false));
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-030")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-030")]
     public async Task Snapshot_only_eviction_bounds_inventory_before_deletion()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -156,7 +168,9 @@ public sealed class GarbageCollectionTests
         }
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-030")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-030")]
     public async Task Snapshot_only_eviction_includes_live_lease_entries_in_its_bound()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -183,7 +197,9 @@ public sealed class GarbageCollectionTests
         Assert.NotNull(await test.Store.Snapshots.StatAsync(protectedKey).ConfigureAwait(false));
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-014")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-014")]
     public async Task Eviction_removes_blobs_and_snapshots_in_least_recently_used_order_until_the_target_is_met()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -226,7 +242,9 @@ public sealed class GarbageCollectionTests
         }
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-014")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-014")]
     public async Task Free_space_and_size_targets_stop_eviction_when_met_and_report_when_unreachable()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -260,7 +278,9 @@ public sealed class GarbageCollectionTests
         }
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-014")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-014")]
     public async Task The_store_eviction_policy_applies_when_a_collection_does_not_override_it()
     {
         var test = await TestStore.CreateAsync(configure: static options => options with { Eviction = new EvictionPolicy(0, 1) }).ConfigureAwait(false);
@@ -274,7 +294,9 @@ public sealed class GarbageCollectionTests
         Assert.Null(await test.Store.Blobs.TryGetAsync(blob).ConfigureAwait(false));
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-014")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-014")]
     public async Task Leases_held_by_other_processes_protect_content_until_released_or_the_holder_dies()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);

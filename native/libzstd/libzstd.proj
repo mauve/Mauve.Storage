@@ -13,7 +13,7 @@
 
   <Target Name="ValidateNativeRuntimeIdentifier">
     <Error Condition="'$(NativeRuntimeIdentifier)' != 'linux-x64' and '$(NativeRuntimeIdentifier)' != 'linux-arm64'"
-           Text="[MF-BUILD-0004] The native zstd build requires linux-x64 or linux-arm64." />
+           Text="[MS-STORAGE-0104] The native zstd build requires linux-x64 or linux-arm64." />
   </Target>
 
   <Target Name="BuildLibzstd"
@@ -26,7 +26,7 @@
           StandardErrorImportance="High">
       <Output TaskParameter="ConsoleOutput" PropertyName="LibzstdTarball" />
     </Exec>
-    <Exec Command="bash -euo pipefail -c 'source &quot;$(RepositoryRoot)image/versions.env&quot; &amp;&amp; &quot;$(RepositoryRoot)eng/build-libzstd.sh&quot; --source &quot;$(LibzstdTarball)&quot; --sha256 &quot;%24ZSTD_SHA256&quot; --cc &quot;$(NativeCompiler)&quot; --output &quot;$(LibzstdDirectory)&quot;'"
+    <Exec Command="bash -euo pipefail -c 'source &quot;$(RepositoryRoot)eng/versions.env&quot; &amp;&amp; &quot;$(RepositoryRoot)eng/build-libzstd.sh&quot; --source &quot;$(LibzstdTarball)&quot; --sha256 &quot;%24ZSTD_SHA256&quot; --cc &quot;$(NativeCompiler)&quot; --output &quot;$(LibzstdDirectory)&quot;'"
           ConsoleToMsBuild="true"
           StandardOutputImportance="Low"
           StandardErrorImportance="High" />

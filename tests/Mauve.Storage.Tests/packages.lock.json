@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "dependencies": {
     "net10.0": {
       "coverlet.collector": {
@@ -7,6 +7,22 @@
         "requested": "[6.0.4, )",
         "resolved": "6.0.4",
         "contentHash": "lkhqpF8Pu2Y7IiN7OntbsTtdbpR1syMsm2F3IgX6ootA4ffRqWL5jF7XipHuZQTdVuWG/gVAAcf8mjk8Tz0xPg=="
+      },
+      "Mauve.Governance.Logging.Analyzers": {
+        "type": "Direct",
+        "requested": "[0.22.0, )",
+        "resolved": "0.22.0",
+        "contentHash": "8yx1+HJW471nWAWqyEWix9c+onZ7ae9j8GIwg6fd+yLMEGYncPEWN5YyOCmuYMfkEnCr9A5U8KgGpcpQYSXsDw=="
+      },
+      "Mauve.Governance.Testing.XunitV2": {
+        "type": "Direct",
+        "requested": "[0.22.0, )",
+        "resolved": "0.22.0",
+        "contentHash": "UnBHJi3wBB4fcd+lDJo96WN4aY1nHdonlhpNUSEYDPjfnHE6G31Nhds+KApkC8j3tmCUc6UV5GgnKM6TCbjEfw==",
+        "dependencies": {
+          "Mauve.Governance.Testing": "0.22.0",
+          "xunit": "2.9.3"
+        }
       },
       "Microsoft.CodeAnalysis.BannedApiAnalyzers": {
         "type": "Direct",
@@ -41,6 +57,11 @@
         "resolved": "3.1.4",
         "contentHash": "5mj99LvCqrq3CNi06xYdyIAXOEh+5b33F2nErCzI5zWiDdLHXiPXEWFSUAF8zlIv0ZWqjZNCwHTQeAPYbF3pCg=="
       },
+      "Mauve.Governance.Testing": {
+        "type": "Transitive",
+        "resolved": "0.22.0",
+        "contentHash": "/hzSgoru/l4WyJu7Vkm+7tnWAA015IFCZD1N3h5I4ezdUdfUBHS54BhH2uCP1ubBvawW/BkXNbWYl/bdNRs5NA=="
+      },
       "Microsoft.CodeCoverage": {
         "type": "Transitive",
         "resolved": "17.14.1",
@@ -50,14 +71,6 @@
         "type": "Transitive",
         "resolved": "10.0.0",
         "contentHash": "L3AdmZ1WOK4XXT5YFPEwyt0ep6l8lGIPs7F5OOBZc77Zqeo01Of7XXICy47628sdVl0v/owxYJTe86DTgFwKCA=="
-      },
-      "Microsoft.Extensions.Logging.Abstractions": {
-        "type": "Transitive",
-        "resolved": "10.0.0",
-        "contentHash": "FU/IfjDfwaMuKr414SSQNTIti/69bHEMb+QKrskRb26oVqpx3lNFXMjs/RC9ZUuhBhcwDM2BwOgoMw+PZ+beqQ==",
-        "dependencies": {
-          "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.0"
-        }
       },
       "Microsoft.TestPlatform.ObjectModel": {
         "type": "Transitive",
@@ -118,47 +131,59 @@
           "xunit.extensibility.core": "[2.9.3]"
         }
       },
-      "mauve.sandbox": {
-        "type": "Project",
-        "dependencies": {
-          "Microsoft.Extensions.Logging.Abstractions": "[10.0.0, )"
-        }
-      },
       "mauve.storage": {
         "type": "Project",
         "dependencies": {
-          "Mauve.Sandbox": "[1.0.0, )",
+          "Mauve.Sandbox": "[0.1.0, )",
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.0, )"
         }
       },
       "mauve.storage.btrfs": {
         "type": "Project",
         "dependencies": {
-          "Mauve.Storage": "[1.0.0, )"
+          "Mauve.Storage": "[0.1.0, )"
         }
       },
       "mauve.storage.oci": {
         "type": "Project",
         "dependencies": {
-          "Mauve.Storage": "[1.0.0, )"
+          "Mauve.Storage": "[0.1.0, )"
         }
       },
       "mauve.storage.overlay": {
         "type": "Project",
         "dependencies": {
-          "Mauve.Storage": "[1.0.0, )"
+          "Mauve.Storage": "[0.1.0, )"
         }
       },
       "mauve.storage.reflink": {
         "type": "Project",
         "dependencies": {
-          "Mauve.Storage": "[1.0.0, )"
+          "Mauve.Storage": "[0.1.0, )"
         }
       },
       "mauve.storage.testsupport": {
         "type": "Project",
         "dependencies": {
           "xunit": "[2.9.3, )"
+        }
+      },
+      "Mauve.Sandbox": {
+        "type": "CentralTransitive",
+        "requested": "[0.1.0, )",
+        "resolved": "0.1.0",
+        "contentHash": "pX/r220sPxc+Ov/Eg6QivK5QDnrclcfKdNjkP0rjxa07KY93KwOzYCgK+i7uHwgrZQY75dphYWoNMRfJo++6Yw==",
+        "dependencies": {
+          "Microsoft.Extensions.Logging.Abstractions": "10.0.0"
+        }
+      },
+      "Microsoft.Extensions.Logging.Abstractions": {
+        "type": "CentralTransitive",
+        "requested": "[10.0.0, )",
+        "resolved": "10.0.0",
+        "contentHash": "FU/IfjDfwaMuKr414SSQNTIti/69bHEMb+QKrskRb26oVqpx3lNFXMjs/RC9ZUuhBhcwDM2BwOgoMw+PZ+beqQ==",
+        "dependencies": {
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.0"
         }
       }
     }

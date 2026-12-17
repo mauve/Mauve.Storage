@@ -12,7 +12,9 @@ public sealed class SnapshotStoreTests
 
     internal static FileMetadata File => new() { Mode = 0x1A4, ModifiedTime = DateTimeOffset.FromUnixTimeSeconds(1_700_000_000) };
 
-    [FeatureTheory("FEAT-21", "FEAT-21-003")]
+    [Theory]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-003")]
     [InlineData((int)SnapshotStore.CommitPhase.BeforeMetadataWrite, StorageBackendKind.Reflink)]
     [InlineData((int)SnapshotStore.CommitPhase.BeforeActiveSync, StorageBackendKind.Reflink)]
     [InlineData((int)SnapshotStore.CommitPhase.BeforeCommittedSync, StorageBackendKind.Reflink)]
@@ -47,7 +49,9 @@ public sealed class SnapshotStoreTests
         await replacement.DisposeAsync().ConfigureAwait(false);
     }
 
-    [FeatureTheory("FEAT-21", "FEAT-21-003")]
+    [Theory]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-003")]
     [InlineData((int)SnapshotStore.CommitPhase.BeforeRollbackRename, StorageBackendKind.Reflink)]
     [InlineData((int)SnapshotStore.CommitPhase.BeforeRollbackSync, StorageBackendKind.Reflink)]
     [InlineData((int)SnapshotStore.CommitPhase.BeforeRollbackRename, StorageBackendKind.Overlay)]
@@ -84,7 +88,9 @@ public sealed class SnapshotStoreTests
         await test.Store.Snapshots.RemoveAsync(retainedKey, test.Lease).ConfigureAwait(false);
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-003")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-003")]
     public async Task Failed_commit_preserves_a_reopened_active_snapshot()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -113,7 +119,9 @@ public sealed class SnapshotStoreTests
         await test.Store.Snapshots.RemoveAsync(activeKey, test.Lease).ConfigureAwait(false);
     }
 
-    [FeatureTheory("FEAT-21", "FEAT-21-003")]
+    [Theory]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-003")]
     [InlineData("stat")]
     [InlineData("list")]
     [InlineData("diff")]
@@ -181,7 +189,9 @@ public sealed class SnapshotStoreTests
         Assert.NotNull(await test.Store.Snapshots.StatAsync(committedKey).ConfigureAwait(false));
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-007")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-007")]
     public void Test_store_cleanup_does_not_follow_directory_symlinks()
     {
         var fixture = TestStore.CreateDirectory();
@@ -212,7 +222,9 @@ public sealed class SnapshotStoreTests
         }
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-014")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-014")]
     public async Task Protecting_a_committed_snapshot_waits_for_the_names_lock_and_cancellation_does_not_protect_it()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -247,7 +259,9 @@ public sealed class SnapshotStoreTests
         Assert.False(await test.Store.Snapshots.TryProtectAsync(key, nextLease).ConfigureAwait(false));
     }
 
-    [FeatureTheory("FEAT-21", "FEAT-21-005")]
+    [Theory]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-005")]
     [InlineData(false)]
     [InlineData(true)]
     public async Task Parent_resolution_waits_for_the_names_lock_before_creating_a_child(bool view)
@@ -299,7 +313,9 @@ public sealed class SnapshotStoreTests
         await test.Store.Snapshots.RemoveAsync(parent).ConfigureAwait(false);
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-014")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-014")]
     public async Task Snapshot_reference_resolution_waits_for_the_names_lock_before_publication()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -332,7 +348,9 @@ public sealed class SnapshotStoreTests
         await test.Store.Snapshots.RemoveAsync(parent).ConfigureAwait(false);
     }
 
-    [FeatureTheory("FEAT-21", "FEAT-21-005")]
+    [Theory]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-005")]
     [InlineData(StorageBackendKind.Reflink)]
     [InlineData(StorageBackendKind.Overlay)]
     public async Task Committed_children_report_their_changes_relative_to_the_parent(StorageBackendKind backend)
@@ -398,7 +416,9 @@ public sealed class SnapshotStoreTests
         Assert.Equal("after", await reader.ReadToEndAsync().ConfigureAwait(false));
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-009")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-009")]
     public async Task Reflink_children_contain_the_full_parent_tree()
     {
         var test = await TestStore.CreateAsync(StorageBackendKind.Reflink).ConfigureAwait(false);
@@ -426,7 +446,9 @@ public sealed class SnapshotStoreTests
         Assert.True(test.Store.Backend.Supports(StorageCapabilities.CopyFallback) || test.Store.Backend.Supports(StorageCapabilities.Reflink));
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-007")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-007")]
     public async Task Overlay_plans_stack_lower_layers_with_the_newest_first()
     {
         var test = await TestStore.CreateAsync(StorageBackendKind.Overlay).ConfigureAwait(false);
@@ -474,7 +496,9 @@ public sealed class SnapshotStoreTests
         Assert.DoesNotContain(viewPlan.Parameters, parameter => parameter.Key == "upperdir");
     }
 
-    [FeatureTheory("FEAT-21", "FEAT-21-005")]
+    [Theory]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-005")]
     [InlineData(StorageBackendKind.Reflink)]
     [InlineData(StorageBackendKind.Overlay)]
     public async Task Disposing_an_uncommitted_snapshot_removes_it(StorageBackendKind backend)
@@ -491,7 +515,9 @@ public sealed class SnapshotStoreTests
         Assert.Null(await test.Store.Snapshots.StatAsync(key).ConfigureAwait(false));
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-005")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-005")]
     public async Task Duplicate_keys_and_missing_parents_fail_with_stable_codes()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -512,7 +538,9 @@ public sealed class SnapshotStoreTests
         Assert.NotNull(activeParent.Code);
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-014")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-014")]
     public async Task Parents_with_children_cannot_be_removed()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -532,7 +560,9 @@ public sealed class SnapshotStoreTests
         Assert.Equal(StorageErrorCodes.InUse, error.Code);
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-014")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-014")]
     public async Task Eviction_removes_unreferenced_committed_snapshots_only_after_leases_end()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -567,7 +597,9 @@ public sealed class SnapshotStoreTests
         Assert.Null(await test.Store.Snapshots.StatAsync(dropped).ConfigureAwait(false));
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-003")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-003")]
     public async Task A_store_reopens_with_its_recorded_backend_and_content()
     {
         var directory = TestStore.CreateDirectory();
@@ -597,7 +629,9 @@ public sealed class SnapshotStoreTests
         }
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-004")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-004")]
     public async Task Reflink_fails_closed_without_clone_support_unless_copy_fallback_is_allowed()
     {
         var directory = TestStore.CreateDirectory("/dev/shm");
@@ -615,7 +649,9 @@ public sealed class SnapshotStoreTests
         }
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-004", Requires = StorageTestLane.NonRoot)]
+    [Fact(Requires = StorageTestLane.NonRoot)]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-004")]
     public async Task Root_identity_fails_closed_for_unprivileged_callers()
     {
         var directory = TestStore.CreateDirectory();
@@ -633,7 +669,9 @@ public sealed class SnapshotStoreTests
         }
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-015")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-015")]
     public async Task Quota_requests_fail_closed_when_the_backend_cannot_enforce_them()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -646,7 +684,9 @@ public sealed class SnapshotStoreTests
         Assert.Equal(StorageErrorCodes.QuotaUnavailable, error.Code);
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-007")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-007")]
     public async Task Overlay_chains_are_bounded_by_the_kernel_lower_layer_limit()
     {
         var test = await TestStore.CreateAsync(StorageBackendKind.Overlay).ConfigureAwait(false);

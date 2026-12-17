@@ -1,0 +1,77 @@
+{
+  "SchemaVersion": 3,
+  "BundleVersion": "0.33.0",
+  "Files": [
+    {
+      "Path": ".config/dotnet-tools.json",
+      "Sha256": "CF6CF5184886DA4A3D924C24133E7A26E797170EF875F07A414A27DA644839FB"
+    },
+    {
+      "Path": ".github/agents/governance-evidence.agent.md",
+      "Sha256": "B8525ACAB51D82C8B9CB1854BC81DD9BE030B4CD30679B34B146C81A9FA1D022"
+    },
+    {
+      "Path": ".github/agents/governance-feature-author.agent.md",
+      "Sha256": "5E252C74176CDB7A7A1F84EE5486D36FCDF1A04BBF9C3A4E6E32FDFD463EB029"
+    },
+    {
+      "Path": ".github/agents/governance-maintainer.agent.md",
+      "Sha256": "72C776C37FD6B3967EAEABE8EF666D0399D2A5E9C6526A22C1DE42D0FD343982"
+    },
+    {
+      "Path": ".github/agents/governance-update-resolver.agent.md",
+      "Sha256": "4F5E496DDD84014A4D66BE4066620DCC7652C59F9206631D409AF70B995C6310"
+    },
+    {
+      "Path": ".github/instructions/governance-feature-documents.instructions.md",
+      "Sha256": "5945E9EF96049721DCE098287D2A37BB5CDC61A1D2C6A5779FEDB8EBB4722DE6"
+    },
+    {
+      "Path": ".github/instructions/governance-policy-extensions.instructions.md",
+      "Sha256": "1B7F70A9FA3A8CDD3484C17766140CC8BB87F842E287FF76B972129191248BCD"
+    },
+    {
+      "Path": ".github/skills/governance-analyzer-remediation/SKILL.md",
+      "Sha256": "117B1977C301DC236CECCBC40207BF25B7ED790056CAB5186F09DF78AB71F1AB"
+    },
+    {
+      "Path": ".github/skills/governance-bootstrap/SKILL.md",
+      "Sha256": "34AE3636084F19ACBE27A6F799C1ECF6C939B0362896A7ABF7F09D1930C1B0C5"
+    },
+    {
+      "Path": ".github/skills/governance-test-evidence/SKILL.md",
+      "Sha256": "AF0CC0127E4370F0FB85C2B3AE144FACAE3F98FC801A2D2E0E105EC6FE6F863B"
+    },
+    {
+      "Path": ".github/workflows/governance-policy.yml",
+      "Sha256": "6EF83E80901285855EC44D84F8E0B939786124D01BF01485DABF2D31D9DF8E06"
+    },
+    {
+      "Path": ".github/workflows/governance-update.yml",
+      "Sha256": "704827BD0D6D500823F4CA4DEEC52812FE85AAE835CCA3C252A1E44DF5ACFFA9"
+    },
+    {
+      "Path": ".globalconfig",
+      "Sha256": "FF3C60DDE7AEBE0DC0C8AD431B81A0CD0D56706BFCF7C0C6EA33E57EBDCA96EC"
+    },
+    {
+      "Path": "AGENTS.md",
+      "Sha256": "DF14D6E6CCF33F081EC43BD3419C499494D40CA9272BD8F2BC6D63845E1ED734"
+    },
+    {
+      "Path": "docs/Policies/README.md",
+      "Sha256": "B131BEA3F9F647F511AEF68043FEEDFEC0A83C0ABC56DBE96FA423CC954FB713"
+    },
+    {
+      "Path": "governance.md",
+      "Sha256": "88F6FE8B093877117B58BD531BBD4E2C6E0EC062255E4DA158D3A002AEAEDE74"
+    },
+    {
+      "Path": "style-guide.md",
+      "Sha256": "806757CA06D4748D9A624B20E2297F96C75A562715019421C21A3D5158147EEB",
+      "BasePath": ".mauve-governance/customizations/style-guide.md.base"
+    }
+  ],
+  "Profile": "core-requirements",
+  "ToolVersion": "0.22.0"
+}

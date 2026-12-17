@@ -16,7 +16,9 @@ public sealed class PrivilegedStorageTests
     private const long ImageBytes = 512L * 1024 * 1024; // mkfs.xfs requires more than 300 MB; the image is sparse.
     private const long QuotaBytes = 1024 * 1024;
 
-    [FeatureTheory("FEAT-21", "FEAT-21-034", Requires = StorageTestLane.Privileged)]
+    [Theory(Requires = StorageTestLane.Privileged)]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-034")]
     [InlineData(StorageBackendKind.Btrfs)]
     [InlineData(StorageBackendKind.Reflink)]
     public async Task Entry_pin_comparison_is_not_supported_on_btrfs(StorageBackendKind backend)
@@ -46,7 +48,9 @@ public sealed class PrivilegedStorageTests
             () => reader.VerifyPinnedEntry("file", file, SnapshotEntryType.RegularFile)).Code);
     }
 
-    [FeatureTheory("FEAT-21", "FEAT-21-032", Requires = StorageTestLane.Privileged)]
+    [Theory(Requires = StorageTestLane.Privileged)]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-032")]
     [InlineData("ext4", StorageBackendKind.Overlay)]
     [InlineData("btrfs", StorageBackendKind.Btrfs)]
     public async Task Pinned_reader_rejects_another_filesystem_with_the_same_inode(string fileSystem, StorageBackendKind backend)
@@ -108,7 +112,9 @@ public sealed class PrivilegedStorageTests
         }
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-032", Requires = StorageTestLane.Privileged)]
+    [Fact(Requires = StorageTestLane.Privileged)]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-032")]
     public async Task Btrfs_pin_verification_distinguishes_subvolumes_with_the_same_inode()
     {
         using var fileSystem = LoopbackFileSystem.Create("btrfs", ["mkfs.btrfs", "-q"], "");
@@ -221,7 +227,9 @@ public sealed class PrivilegedStorageTests
         }
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-021", Requires = StorageTestLane.Privileged)]
+    [Fact(Requires = StorageTestLane.Privileged)]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-021")]
     public void Contained_reader_rejects_crossing_a_mount()
     {
         using var fileSystem = LoopbackFileSystem.Create("ext4", ["mkfs.ext4", "-q"], "");
@@ -238,7 +246,9 @@ public sealed class PrivilegedStorageTests
         Assert.Equal("inside mount", File.ReadAllText(file));
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-008", Requires = StorageTestLane.Privileged)]
+    [Fact(Requires = StorageTestLane.Privileged)]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-008")]
     public async Task Btrfs_commits_are_read_only_subvolumes_and_quotas_are_enforced()
     {
         using var fileSystem = LoopbackFileSystem.Create("btrfs", ["mkfs.btrfs", "-q"], "");
@@ -269,7 +279,9 @@ public sealed class PrivilegedStorageTests
         Assert.Equal(QuotaBytes, (await container.GetUsageAsync().ConfigureAwait(false)).QuotaBytes);
     }
 
-    [FeatureTheory("FEAT-21", "FEAT-21-003", Requires = StorageTestLane.Privileged)]
+    [Theory(Requires = StorageTestLane.Privileged)]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-003")]
     [InlineData((int)SnapshotStore.CommitPhase.BeforeMetadataWrite)]
     [InlineData((int)SnapshotStore.CommitPhase.BeforeActiveSync)]
     public async Task Failed_btrfs_commit_restores_a_released_active_snapshot_to_writable_state(int failurePhase)
@@ -311,7 +323,9 @@ public sealed class PrivilegedStorageTests
         Assert.NotNull(await test.Store.Snapshots.StatAsync(committedKey).ConfigureAwait(false));
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-003", Requires = StorageTestLane.Privileged)]
+    [Fact(Requires = StorageTestLane.Privileged)]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-003")]
     public async Task Btrfs_commit_key_collision_keeps_released_active_snapshot_writable()
     {
         using var fileSystem = LoopbackFileSystem.Create("btrfs", ["mkfs.btrfs", "-q"], "");
@@ -347,7 +361,9 @@ public sealed class PrivilegedStorageTests
         }
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-015", Requires = StorageTestLane.Privileged)]
+    [Fact(Requires = StorageTestLane.Privileged)]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-015")]
     public async Task Overlay_on_ext4_enforces_project_quotas()
     {
         using var fileSystem = LoopbackFileSystem.Create("ext4", ["mkfs.ext4", "-q", "-O", "project,quota"], "prjquota");
@@ -371,7 +387,9 @@ public sealed class PrivilegedStorageTests
         Assert.Equal(QuotaBytes, usage.QuotaBytes);
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-023", Requires = StorageTestLane.Privileged)]
+    [Fact(Requires = StorageTestLane.Privileged)]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-023")]
     public async Task Overlay_reader_agrees_with_a_real_mounted_image_on_visible_entries()
     {
         using var fileSystem = LoopbackFileSystem.Create("ext4", ["mkfs.ext4", "-q"], "");
@@ -393,7 +411,9 @@ public sealed class PrivilegedStorageTests
         Assert.Collection(reader.List("etc", 1), name => Assert.Equal("a", name));
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-009", Requires = StorageTestLane.Privileged)]
+    [Fact(Requires = StorageTestLane.Privileged)]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-009")]
     public async Task Reflink_on_xfs_clones_without_copy_fallback_and_enforces_project_quotas()
     {
         using var fileSystem = LoopbackFileSystem.Create("xfs", ["mkfs.xfs", "-q", "-m", "reflink=1"], "prjquota");
@@ -419,7 +439,9 @@ public sealed class PrivilegedStorageTests
         Assert.Equal(QuotaBytes, (await container.GetUsageAsync().ConfigureAwait(false)).QuotaBytes);
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-015", Requires = StorageTestLane.Privileged)]
+    [Fact(Requires = StorageTestLane.Privileged)]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-015")]
     public async Task Quota_requests_fail_closed_on_ext4_without_project_quota()
     {
         using var fileSystem = LoopbackFileSystem.Create("ext4", ["mkfs.ext4", "-q"], "");
@@ -432,7 +454,9 @@ public sealed class PrivilegedStorageTests
         Assert.Equal(StorageErrorCodes.QuotaUnavailable, error.Code);
     }
 
-    [FeatureTheory("FEAT-21", "FEAT-21-011", Requires = StorageTestLane.Privileged)]
+    [Theory(Requires = StorageTestLane.Privileged)]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-011")]
     [InlineData(StorageBackendKind.Overlay)]
     [InlineData(StorageBackendKind.Reflink)]
     public async Task Full_oci_unpack_preserves_ownership_devices_and_whiteouts_in_a_mounted_rootfs(StorageBackendKind backend)
@@ -463,7 +487,9 @@ public sealed class PrivilegedStorageTests
         }
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-008", Requires = StorageTestLane.Privileged)]
+    [Fact(Requires = StorageTestLane.Privileged)]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-008")]
     public async Task Btrfs_satisfies_the_shared_diff_commit_and_export_contracts()
     {
         using var fileSystem = LoopbackFileSystem.Create("btrfs", ["mkfs.btrfs", "-q"], "");
@@ -474,7 +500,9 @@ public sealed class PrivilegedStorageTests
             test, () => TestStore.CreateAsync(Subdirectory(fileSystem, "commit-fresh"), StorageBackendKind.Btrfs), OciCompression.Zstd)).ConfigureAwait(false);
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-006", Requires = StorageTestLane.Privileged)]
+    [Fact(Requires = StorageTestLane.Privileged)]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-006")]
     public async Task Btrfs_advisory_immutability_leaves_committed_subvolumes_writable()
     {
         using var fileSystem = LoopbackFileSystem.Create("btrfs", ["mkfs.btrfs", "-q"], "");
@@ -489,7 +517,9 @@ public sealed class PrivilegedStorageTests
         Assert.Equal("false", Run("btrfs", "property", "get", "-ts", SnapshotDataPath(test, image.SnapshotKey), "ro").Trim().Split('=')[1]);
     }
 
-    [FeatureTheory("FEAT-21", "FEAT-21-004", Requires = StorageTestLane.Privileged)]
+    [Theory(Requires = StorageTestLane.Privileged)]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-004")]
     [InlineData("btrfs", StorageBackendKind.Btrfs)]
     [InlineData("xfs", StorageBackendKind.Reflink)]
     [InlineData("ext4", StorageBackendKind.Overlay)]
@@ -511,7 +541,9 @@ public sealed class PrivilegedStorageTests
         Assert.Equal("top", (await OciLayerStoreTests.FlattenAsync(test, image.SnapshotKey).ConfigureAwait(false))["etc/a"]);
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-010", Requires = StorageTestLane.Privileged)]
+    [Fact(Requires = StorageTestLane.Privileged)]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-010")]
     public async Task Id_shifted_unpack_writes_host_ids_and_rejects_ids_outside_the_range()
     {
         using var fileSystem = LoopbackFileSystem.Create("ext4", ["mkfs.ext4", "-q"], "");
@@ -533,7 +565,9 @@ public sealed class PrivilegedStorageTests
         Assert.Equal(StorageErrorCodes.LayerRejected, error.Code);
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-007", Requires = StorageTestLane.Privileged)]
+    [Fact(Requires = StorageTestLane.Privileged)]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-007")]
     public async Task Overlay_mounts_the_deepest_accepted_chain()
     {
         using var fileSystem = LoopbackFileSystem.Create("ext4", ["mkfs.ext4", "-q"], "");

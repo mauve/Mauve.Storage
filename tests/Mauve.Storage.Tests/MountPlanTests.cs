@@ -5,7 +5,9 @@ namespace Mauve.Storage.Tests;
 /// <summary>Mount plan contents and immutability capability reporting.</summary>
 public sealed class MountPlanTests
 {
-    [FeatureFact("FEAT-21", "FEAT-21-017")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-017")]
     public async Task Overlay_container_plans_default_to_nosuid_and_nodev()
     {
         var test = await TestStore.CreateAsync(StorageBackendKind.Overlay).ConfigureAwait(false);
@@ -31,7 +33,9 @@ public sealed class MountPlanTests
         _ = plan.ApplyTo(SandboxBuilder.Create("/bin/true", "/bin/true"));
     }
 
-    [FeatureTheory("FEAT-21", "FEAT-21-017")]
+    [Theory]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-017")]
     [InlineData(StorageBackendKind.Reflink)]
     [InlineData(StorageBackendKind.Overlay)]
     public async Task View_plans_are_read_only_and_options_are_honoured(StorageBackendKind backend)
@@ -51,7 +55,9 @@ public sealed class MountPlanTests
         Assert.True(plan.SandboxOptions.HasFlag(SandboxMountOptions.ReadOnly));
     }
 
-    [FeatureTheory("FEAT-21", "FEAT-21-006")]
+    [Theory]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-006")]
     [InlineData(StorageBackendKind.Reflink, LayerImmutability.Enforced, true)]
     [InlineData(StorageBackendKind.Reflink, LayerImmutability.Advisory, false)]
     [InlineData(StorageBackendKind.Overlay, LayerImmutability.Enforced, true)]

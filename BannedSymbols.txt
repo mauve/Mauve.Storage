@@ -1,0 +1,15 @@
+# Runtime discovery and dynamic loading are outside the Native AOT closure.
+T:System.Runtime.Loader.AssemblyLoadContext; Do not load runtime assemblies (FEAT-11-010).
+M:System.Activator.CreateInstance(System.Type); Use compile-time construction (FEAT-11-010).
+M:System.Reflection.Assembly.Load(System.String); Do not load runtime assemblies (FEAT-11-010).
+M:System.Reflection.Assembly.LoadFrom(System.String); Do not load runtime assemblies (FEAT-11-010).
+M:System.Reflection.Assembly.LoadFile(System.String); Do not load runtime assemblies (FEAT-11-010).
+
+# Use closed process argument construction. Handwritten DllImport attributes are
+# source-validated separately because LibraryImport's generated implementation
+# legitimately contains the runtime attribute.
+M:System.Diagnostics.Process.Start(System.String); Use ProcessStartInfo without a shell (FEAT-09-005).
+M:System.Diagnostics.Process.Start(System.String,System.String); Use ProcessStartInfo.ArgumentList (FEAT-09-005).
+
+# Unsafe legacy serialization is prohibited.
+T:System.Runtime.Serialization.Formatters.Binary.BinaryFormatter; Use source-generated closed serialization (FEAT-11-010).

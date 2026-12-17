@@ -765,13 +765,12 @@ prevent uncoordinated store mutation and retain the reader and handles.
 
 ## Metrics Impact
 
-**Instruments:** meter `Mauve.Storage`:
-`mauve.storage.blob.ingested` (counter, `By`),
-`mauve.storage.layer.unpacks` (counter, `{layer}`),
-`mauve.storage.layer.unpack.duration` (histogram, `s`),
-`mauve.storage.gc.reclaimed` (counter, `By`).
+**Instruments:** `mauve.storage.blob.ingested`, `mauve.storage.layer.unpacks`, `mauve.storage.layer.unpack.duration`, `mauve.storage.gc.reclaimed`
 
-**Type / unit / tags / cardinality:** `mauve.storage.layer.unpacks` has one
+**Tags:** All instruments belong to the
+`Mauve.Storage` meter. Ingested and reclaimed bytes are counters in `By`,
+unpacks are a counter in `{layer}`, and unpack duration is a histogram in `s`.
+`mauve.storage.layer.unpacks` has one
 tag, `outcome`, whose values are `unpacked`, `reused`, or an `MS-STORAGE-NNNN`
 code (bounded by the catalogue). `mauve.storage.gc.reclaimed` has one tag,
 `kind`, whose values are `blob` or `snapshot`. The other instruments are
@@ -785,14 +784,14 @@ and does not emit a reclamation metric.
 
 **Continuous state:** none; no observable gauges are registered.
 
-**Privacy / security / performance:** no path, digest, key, or reference name
+**Privacy:** no path, digest, key, or reference name
 is used as a tag; one increment per blob, layer, or collection.
 
-**Dashboards / alerts:** none defined yet; consumers MAY alert on
+**Dashboards:** none defined yet; consumers MAY alert on
 non-`unpacked`/`reused` outcomes. Mauve.Fleet keeps its own
 `mauve.fleet.oci.*` instruments (`docs/metrics.md`).
 
-**Metric tests:** `MetricsTests` listen to the `Mauve.Storage` meter and check
+**Tests:** `MetricsTests` listen to the `Mauve.Storage` meter and check
 the unpack outcome, the ingested bytes, and the reclaimed bytes.
 
 ## Verification

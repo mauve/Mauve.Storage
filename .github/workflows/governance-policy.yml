@@ -1,0 +1,64 @@
+name: Mauve.Governance Policy
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  managed-assets:
+    if: github.repository == 'mauve/Mauve.Governance' || vars.GOVERNANCE_HOSTED_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          dotnet-version: '10.0.404'
+      - if: hashFiles('global.json') != ''
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          global-json-file: global.json
+      - run: |
+          if [[ "$GITHUB_REPOSITORY" == 'mauve/Mauve.Governance' ]]; then
+            dotnet restore src/Mauve.Governance.Tool --locked-mode
+            dotnet build src/Mauve.Governance.Tool -c Release --no-restore -warnaserror
+            governance() { dotnet run --project src/Mauve.Governance.Tool -f net11.0 -c Release --no-build -- "$@"; }
+          else
+            dotnet tool restore
+            if ! dotnet tool run governance -- version --require '>=0.19.0'; then
+              echo "::error::This workflow requires Mauve.Governance.Tool 0.19.0 or newer with version requirement support. Update the local tool."
+              exit 1
+            fi
+            governance() { dotnet tool run governance -- "$@"; }
+          fi
+          governance repo validate .
+          governance evidence source generate . artifacts/traceability.json | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
+      - if: github.event_name == 'pull_request'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: .traceability-base
+      - if: github.event_name == 'pull_request'
+        run: |
+          if [[ "$GITHUB_REPOSITORY" == 'mauve/Mauve.Governance' ]]; then
+            governance() { dotnet run --project src/Mauve.Governance.Tool -f net11.0 -c Release --no-build -- "$@"; }
+          else
+            governance() { dotnet tool run governance -- "$@"; }
+          fi
+          governance evidence source generate .traceability-base artifacts/traceability-base.json
+          governance evidence source diff artifacts/traceability-base.json artifacts/traceability.json --base-root .traceability-base --head-root . | tee artifacts/traceability-pr-delta.md | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: source-traceability
+          path: |
+            artifacts/traceability.json
+            artifacts/traceability-pr-delta.md
+          if-no-files-found: error

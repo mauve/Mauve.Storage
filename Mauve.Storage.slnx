@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Mauve.Storage/Mauve.Storage.csproj" />
+    <Project Path="src/Mauve.Storage.Btrfs/Mauve.Storage.Btrfs.csproj" />
+    <Project Path="src/Mauve.Storage.Oci/Mauve.Storage.Oci.csproj" />
+    <Project Path="src/Mauve.Storage.Overlay/Mauve.Storage.Overlay.csproj" />
+    <Project Path="src/Mauve.Storage.Reflink/Mauve.Storage.Reflink.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Mauve.Storage.Tests/Mauve.Storage.Tests.csproj" />
+    <Project Path="tests/Mauve.Storage.TestSupport/Mauve.Storage.TestSupport.csproj" />
+  </Folder>
+</Solution>

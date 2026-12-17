@@ -2,7 +2,9 @@ namespace Mauve.Storage.Tests;
 
 public sealed class SnapshotReaderTests
 {
-    [FeatureFact("FEAT-21", "FEAT-21-032")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-032")]
     public async Task Pinned_identity_rejects_an_unavailable_inode()
     {
         var test = await TestStore.CreateAsync(StorageBackendKind.Reflink).ConfigureAwait(false);
@@ -21,7 +23,9 @@ public sealed class SnapshotReaderTests
             subvolumeIdentity with { FileSystemMinor = subvolumeIdentity.FileSystemMinor ^ 1 }, 1));
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-033")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-033")]
     public async Task Pinned_reader_rejects_replaced_store_root_path_and_recovers_after_restoration()
     {
         var test = await TestStore.CreateAsync(StorageBackendKind.Reflink).ConfigureAwait(false);
@@ -76,7 +80,9 @@ public sealed class SnapshotReaderTests
         reader.VerifyPinnedRoots();
     }
 
-    [FeatureTheory("FEAT-21", "FEAT-21-032")]
+    [Theory]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-032")]
     [InlineData(StorageBackendKind.Reflink)]
     [InlineData(StorageBackendKind.Overlay)]
     public async Task Pinned_reader_rejects_replaced_snapshot_roots_and_committed_name(StorageBackendKind backend)
@@ -205,7 +211,9 @@ public sealed class SnapshotReaderTests
         }
     }
 
-    [FeatureTheory("FEAT-21", "FEAT-21-028")]
+    [Theory]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-028")]
     [InlineData(StorageBackendKind.Reflink)]
     [InlineData(StorageBackendKind.Overlay)]
     public async Task Merged_file_consumer_is_bounded_nonreentrant_and_requires_complete_read(StorageBackendKind backend)
@@ -270,7 +278,9 @@ public sealed class SnapshotReaderTests
         Assert.Equal(SnapshotEntryType.RegularFile, reader.StatMergedNoLinks("file")!.Type);
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-029")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-029")]
     public async Task Full_tree_merged_no_link_listing_rejects_links_and_enforces_limits()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -302,7 +312,9 @@ public sealed class SnapshotReaderTests
             () => reader.ListMergedNoLinks("link/a", 10)).Code);
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-029")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-029")]
     public async Task Merged_no_link_listing_respects_visibility_and_rejects_directory_links()
     {
         var test = await TestStore.CreateAsync(StorageBackendKind.Overlay).ConfigureAwait(false);
@@ -373,7 +385,9 @@ public sealed class SnapshotReaderTests
         _ = Assert.Throws<ObjectDisposedException>(() => reader.ListMergedNoLinks("dir", 10));
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-028")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-028")]
     public async Task Merged_no_link_reads_respect_overlay_visibility_and_reject_links()
     {
         var test = await TestStore.CreateAsync(StorageBackendKind.Overlay).ConfigureAwait(false);
@@ -467,7 +481,9 @@ public sealed class SnapshotReaderTests
         _ = Assert.Throws<ObjectDisposedException>(() => reader.CopyFileMergedNoLinks("dir/inherited", Stream.Null, 100));
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-022")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-022")]
     public async Task Full_tree_reader_follows_contained_links_and_keeps_its_snapshot_leased()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -534,7 +550,9 @@ public sealed class SnapshotReaderTests
         await test.Store.Snapshots.RemoveAsync(parent).ConfigureAwait(false);
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-022")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-022")]
     public async Task Advisory_and_missing_or_active_snapshots_are_rejected_without_leases()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -570,7 +588,9 @@ public sealed class SnapshotReaderTests
         Assert.Equal(StorageErrorCodes.Unsupported, unsupported.Code);
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-023")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-023")]
     public async Task Overlay_reader_merges_layers_and_resolves_links_in_the_merged_tree()
     {
         var test = await TestStore.CreateAsync(StorageBackendKind.Overlay).ConfigureAwait(false);
@@ -651,7 +671,9 @@ public sealed class SnapshotReaderTests
         await test.Store.Snapshots.RemoveAsync(parent).ConfigureAwait(false);
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-023")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-023")]
     public async Task Overlay_reader_rejects_an_unsupported_opaque_attribute()
     {
         var test = await TestStore.CreateAsync(StorageBackendKind.Overlay).ConfigureAwait(false);
@@ -683,7 +705,9 @@ public sealed class SnapshotReaderTests
             () => reader.Stat("dir")).Code);
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-026")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-026")]
     public async Task Streamed_full_tree_copy_uses_lease_and_rejects_overlay()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -748,7 +772,9 @@ public sealed class SnapshotReaderTests
             () => overlayReader.CopyFileNoLinks("file", Stream.Null, 7)).Code);
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-027")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-027")]
     public async Task No_link_full_tree_inspection_rejects_overlay()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -803,7 +829,9 @@ public sealed class SnapshotReaderTests
             () => overlayReader.ListNoLinks("dir", 2)).Code);
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-034")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-034")]
     public async Task Selected_entry_pins_reject_replacement_and_recover_after_restoration()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -880,7 +908,9 @@ public sealed class SnapshotReaderTests
             () => reader.VerifyPinnedEntry("dir", directory, SnapshotEntryType.Directory));
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-031")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-031")]
     public async Task Full_tree_entry_handles_are_contained_typed_and_leased()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -931,7 +961,9 @@ public sealed class SnapshotReaderTests
         await test.Store.Snapshots.RemoveAsync(key).ConfigureAwait(false);
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-031")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-031")]
     public async Task Entry_handles_reject_delta_tree_snapshots()
     {
         var test = await TestStore.CreateAsync(StorageBackendKind.Overlay).ConfigureAwait(false);

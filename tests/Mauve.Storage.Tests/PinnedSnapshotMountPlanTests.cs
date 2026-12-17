@@ -4,7 +4,9 @@ namespace Mauve.Storage.Tests;
 
 public sealed class PinnedSnapshotMountPlanTests
 {
-    [FeatureTheory("FEAT-21", "FEAT-21-024")]
+    [Theory]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-024")]
     [InlineData(StorageBackendKind.Reflink)]
     [InlineData(StorageBackendKind.Overlay)]
     public async Task Committed_view_plan_is_read_only_and_disposable(StorageBackendKind backend)
@@ -34,7 +36,9 @@ public sealed class PinnedSnapshotMountPlanTests
         _ = Assert.Throws<ObjectDisposedException>(() => view.OpenPinnedMountPlan());
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-024")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-024")]
     public async Task Committed_overlay_view_pins_ordered_lowers_and_rejects_malformed_plans()
     {
         var test = await TestStore.CreateAsync(StorageBackendKind.Overlay).ConfigureAwait(false);
@@ -96,7 +100,9 @@ public sealed class PinnedSnapshotMountPlanTests
             () => PinnedSnapshotMountPlan.Create(test.Store, overLimit, plan, writable: false)).Code);
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-024")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-024")]
     public async Task Full_tree_plan_is_disposable_and_rejects_use_after_disposal()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -115,7 +121,9 @@ public sealed class PinnedSnapshotMountPlanTests
         _ = Assert.Throws<ObjectDisposedException>(() => plan.ToSandboxMount("/workspace"));
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-024")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-024")]
     public async Task Overlay_plan_rejects_incomplete_unsupported_or_changed_parameters()
     {
         var test = await TestStore.CreateAsync(StorageBackendKind.Overlay).ConfigureAwait(false);

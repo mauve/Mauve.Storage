@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
   FEAT-21: reusable OCI layer and snapshot storage. It must never reference a
-  Mauve.Fleet project or package (MF-GOV-0009); dependencies are the BCL,
+  Mauve.Fleet project or package; dependencies are the BCL,
   Microsoft.Extensions.Logging.Abstractions, and Mauve.Sandbox only.
 -->
 <Project Sdk="Microsoft.NET.Sdk">
@@ -13,16 +13,14 @@
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <IsAotCompatible>true</IsAotCompatible>
         <GenerateDocumentationFile>true</GenerateDocumentationFile>
+        <Description>Reusable OCI blob, snapshot, reference, lease and garbage-collection storage for isolated processes.</Description>
+        <PackageTags>storage;oci;snapshots;linux;aot</PackageTags>
     </PropertyGroup>
     <ItemGroup>
-        <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.0" />
-        <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers"
-                          Version="5.6.0"
-                          PrivateAssets="all" />
-        <AdditionalFiles Include="..\..\BannedSymbols.txt" />
+        <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
     </ItemGroup>
     <ItemGroup>
-        <ProjectReference Include="..\Mauve.Sandbox\Mauve.Sandbox.csproj" />
+        <PackageReference Include="Mauve.Sandbox" />
     </ItemGroup>
     <ItemGroup>
         <InternalsVisibleTo Include="Mauve.Storage.Oci" />

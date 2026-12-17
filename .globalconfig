@@ -1,0 +1,12 @@
+# Governance manages this required analyzer baseline.
+# Do not edit this copy in your repository. To change it, update the Governance
+# template and install the new bundle.
+is_global = true
+dotnet_diagnostic.MGTEST001.severity = error
+dotnet_diagnostic.MGTEST002.severity = error
+dotnet_diagnostic.MGTEST003.severity = error
+dotnet_diagnostic.MGTEST004.severity = error
+dotnet_diagnostic.MGTEST007.severity = error
+dotnet_diagnostic.MGTEST008.severity = error
+dotnet_diagnostic.MGLOG001.severity = error
+dotnet_diagnostic.MGLOG002.severity = error

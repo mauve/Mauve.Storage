@@ -5,7 +5,9 @@ namespace Mauve.Storage.Tests;
 
 public sealed class ContainedTreeReaderTests
 {
-    [FeatureFact("FEAT-21", "FEAT-21-028")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-028")]
     public void Merged_copy_rejects_replacement_after_layer_selection()
     {
         var directory = TestStore.CreateDirectory();
@@ -31,7 +33,9 @@ public sealed class ContainedTreeReaderTests
         }
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-021")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-021")]
     public void Contained_reads_follow_links_only_within_the_pinned_root()
     {
         var directory = TestStore.CreateDirectory();
@@ -70,7 +74,9 @@ public sealed class ContainedTreeReaderTests
         }
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-021")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-021")]
     public void Contained_reads_reject_invalid_paths_special_files_and_size_overruns()
     {
         var directory = TestStore.CreateDirectory();
@@ -102,7 +108,9 @@ public sealed class ContainedTreeReaderTests
         }
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-021")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-021")]
     public void Changed_or_replaced_pinned_files_fail_without_reading_the_replacement()
     {
         var directory = TestStore.CreateDirectory();
@@ -134,7 +142,9 @@ public sealed class ContainedTreeReaderTests
         }
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-021")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-021")]
     public void Directory_listing_is_bounded_sorted_and_rejects_mutation()
     {
         var directory = TestStore.CreateDirectory();
@@ -164,7 +174,9 @@ public sealed class ContainedTreeReaderTests
         }
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-026")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-026")]
     public void Streamed_copy_rejects_links_special_files_and_limits_without_writing()
     {
         var directory = TestStore.CreateDirectory();
@@ -215,7 +227,9 @@ public sealed class ContainedTreeReaderTests
         }
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-026")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-026")]
     public void Streamed_copy_detects_mutation_and_observes_cancellation()
     {
         var directory = TestStore.CreateDirectory();
@@ -264,7 +278,9 @@ public sealed class ContainedTreeReaderTests
         }
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-026")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-026")]
     public void Streamed_copy_accepts_files_larger_than_bounded_memory_reads()
     {
         var directory = TestStore.CreateDirectory();
@@ -286,7 +302,9 @@ public sealed class ContainedTreeReaderTests
         }
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-027")]
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-027")]
     public void No_link_inspection_rejects_parent_links_and_bounds_and_detects_changes()
     {
         var directory = TestStore.CreateDirectory();

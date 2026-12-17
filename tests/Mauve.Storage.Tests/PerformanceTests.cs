@@ -27,7 +27,9 @@ public sealed class PerformanceTests
 
     private static readonly Lock ResultsLock = new();
 
-    [FeatureFact("FEAT-21", "FEAT-21-020", Requires = StorageTestLane.OptimizedBuild)]
+    [Fact(Requires = StorageTestLane.OptimizedBuild)]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-020")]
     public async Task Layer_unpack_stays_within_the_allocation_and_latency_baselines()
     {
         var layer = await RepresentativeLayer().BuildAsync(OciCompression.Uncompressed).ConfigureAwait(false);
@@ -44,7 +46,9 @@ public sealed class PerformanceTests
         AssertWithinBaseline("unpackMicrosecondsPerEntryMedian", (long)(Median(samples) / Entries));
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-020", Requires = StorageTestLane.OptimizedBuild)]
+    [Fact(Requires = StorageTestLane.OptimizedBuild)]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-020")]
     public async Task Overlay_container_preparation_stays_within_the_latency_baseline()
     {
         var test = await TestStore.CreateAsync(StorageBackendKind.Overlay).ConfigureAwait(false);
@@ -72,7 +76,9 @@ public sealed class PerformanceTests
         AssertWithinBaseline("overlayPrepareMicrosecondsMedian", (long)Median(samples));
     }
 
-    [FeatureFact("FEAT-21", "FEAT-21-020", Requires = StorageTestLane.OptimizedBuild)]
+    [Fact(Requires = StorageTestLane.OptimizedBuild)]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-020")]
     public async Task Commit_export_stays_within_the_allocation_baseline()
     {
         var test = await TestStore.CreateAsync(StorageBackendKind.Overlay).ConfigureAwait(false);

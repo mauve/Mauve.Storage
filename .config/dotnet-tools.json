@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "isRoot": true,
+  "tools": {
+    "mauve.governance.tool": {
+      "version": "0.22.0",
+      "commands": [
+        "governance"
+      ],
+      "rollForward": false
+    }
+  }
+}
