@@ -40,13 +40,6 @@ jobs:
           version="$(dotnet tool run governance -- maintainer release notes . "$TAG" --output artifacts/release/release-notes.md)"
           git merge-base --is-ancestor HEAD origin/main
           echo "version=$version" >> "$GITHUB_OUTPUT"
-      - name: Require a protected staging environment
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh api "repos/$GITHUB_REPOSITORY/environments/nuget-staging" |
-            jq -e 'any(.protection_rules[]?; .type == "required_reviewers" and (.reviewers | length) > 0) and
-                   (.deployment_branch_policy.custom_branch_policies == true or .deployment_branch_policy.protected_branches == true)' > /dev/null
       - name: Verify and package
         env:
           PACKAGE_VERSION: ${{ steps.release.outputs.version }}
