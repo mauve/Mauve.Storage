@@ -50,6 +50,8 @@ internal static class StorageTestEnvironment
     // This assembly is built with the same configuration as the measured storage assemblies.
     private static readonly Lazy<bool> OptimizedBuild = new(
         () => typeof(StorageTestEnvironment).Assembly.GetCustomAttribute<DebuggableAttribute>() is not { IsJITOptimizerDisabled: true });
+    private static readonly Lazy<bool> OverlaySupported = new(
+        () => File.ReadLines("/proc/filesystems").Any(line => line.Split('\t', StringSplitOptions.RemoveEmptyEntries) is [.., "overlay"]));
     private static readonly Lazy<bool> InitialRootIdentity = new(
         () => IsRoot && HasInitialUserNamespaceMapping(File.ReadAllText("/proc/self/uid_map")));
 
@@ -69,6 +71,9 @@ internal static class StorageTestEnvironment
     /// <summary>The directory under which portable tests create stores (<c>MAUVE_STORAGE_TEST_ROOT</c> or the temp directory).</summary>
     public static string TestRoot =>
         Environment.GetEnvironmentVariable(RootVariable) is { Length: > 0 } root ? root : Path.GetTempPath();
+
+    /// <summary>True when the host kernel lists the overlay filesystem, the same probe the Overlay backend uses.</summary>
+    public static bool OverlayAvailable => OverlaySupported.Value;
 
     public static bool IsAvailable(StorageTestLane lanes) => SkipReason(lanes) is null;
 

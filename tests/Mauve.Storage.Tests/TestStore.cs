@@ -52,6 +52,11 @@ internal sealed class TestStore : IAsyncDisposable
     /// <summary>Opens a store in <paramref name="directory"/>; the directory is removed on dispose only when <paramref name="ownsDirectory"/> is set.</summary>
     public static async ValueTask<TestStore> CreateAsync(string directory, StorageBackendKind backend, Func<StorageStoreOptions, StorageStoreOptions>? configure = null, bool ownsDirectory = false)
     {
+        if (backend == StorageBackendKind.Overlay && !StorageTestEnvironment.OverlayAvailable)
+        {
+            Assert.Inconclusive("Overlay backend unavailable: the host kernel does not list overlay in /proc/filesystems.");
+        }
+
         var options = Options(Path.Combine(directory, "store"), backend);
         var store = await StorageStore.OpenAsync(configure is null ? options : configure(options)).ConfigureAwait(false);
         try
