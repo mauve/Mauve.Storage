@@ -4,11 +4,12 @@ using Mauve.Storage.Oci;
 
 namespace Mauve.Storage.Tests;
 
+[TestClass]
 public sealed class TarCodecTests
 {
-    [Fact]
-    [Feature("FEAT-21")]
-    [Requirement("FEAT-21-010")]
+    [TestMethod]
+
+    [TestProperty(Metadata.Requirement, "FEAT-21/FEAT-21-010 Policy-driven OCI layer unpacking")]
     public async Task Round_trips_long_names_large_ids_and_binary_extended_attributes()
     {
         var longName = string.Join('/', Enumerable.Repeat("directory-name-segment", 12)) + "/file";
@@ -29,23 +30,23 @@ public sealed class TarCodecTests
         var archive = await WriteAsync((header, "abc"u8.ToArray()), (new TarHeader { Name = "l", LinkName = longName, Kind = TarEntryKind.Symlink, Mode = 0x1FF }, null)).ConfigureAwait(false);
         var entries = await ReadAllAsync(archive).ConfigureAwait(false);
 
-        Assert.Equal(2, entries.Count);
+        Assert.HasCount(2, entries);
         var (parsed, content) = entries[0];
-        Assert.Equal(longName, parsed.Name);
-        Assert.Equal(TarEntryKind.RegularFile, parsed.Kind);
-        Assert.Equal(0xDEDu, parsed.Mode);
-        Assert.Equal(3_000_000_000u, parsed.UserId);
-        Assert.Equal(7u, parsed.GroupId);
-        Assert.Equal(header.ModifiedTime, parsed.ModifiedTime);
-        Assert.Equal("abc"u8.ToArray(), content);
-        Assert.Equal(binary, parsed.ExtendedAttributes.Single(pair => pair.Key == "security.capability").Value);
-        Assert.Equal("value"u8.ToArray(), parsed.ExtendedAttributes.Single(pair => pair.Key == "user.text").Value);
-        Assert.Equal(longName, entries[1].Header.LinkName);
+        Assert.AreEqual(longName, parsed.Name);
+        Assert.AreEqual(TarEntryKind.RegularFile, parsed.Kind);
+        Assert.AreEqual(0xDEDu, parsed.Mode);
+        Assert.AreEqual(3_000_000_000u, parsed.UserId);
+        Assert.AreEqual(7u, parsed.GroupId);
+        Assert.AreEqual(header.ModifiedTime, parsed.ModifiedTime);
+        Assert.AreSequenceEqual("abc"u8.ToArray(), content);
+        Assert.AreSequenceEqual(binary, parsed.ExtendedAttributes.Single(pair => pair.Key == "security.capability").Value);
+        Assert.AreSequenceEqual("value"u8.ToArray(), parsed.ExtendedAttributes.Single(pair => pair.Key == "user.text").Value);
+        Assert.AreEqual(longName, entries[1].Header.LinkName);
     }
 
-    [Fact]
-    [Feature("FEAT-21")]
-    [Requirement("FEAT-21-013")]
+    [TestMethod]
+
+    [TestProperty(Metadata.Requirement, "FEAT-21/FEAT-21-013 Commit and diff export")]
     public async Task Output_is_deterministic()
     {
         var header = new TarHeader { Name = "a", Kind = TarEntryKind.RegularFile, Mode = 0x1A4, Size = 1 };
@@ -53,34 +54,34 @@ public sealed class TarCodecTests
         var first = await WriteAsync((header, "x"u8.ToArray())).ConfigureAwait(false);
         var second = await WriteAsync((header, "x"u8.ToArray())).ConfigureAwait(false);
 
-        Assert.Equal(first, second);
-        Assert.Equal(0, first.Length % 512);
+        Assert.AreSequenceEqual(first, second);
+        Assert.AreEqual(0, first.Length % 512);
     }
 
-    [Fact]
-    [Feature("FEAT-21")]
-    [Requirement("FEAT-21-010")]
+    [TestMethod]
+
+    [TestProperty(Metadata.Requirement, "FEAT-21/FEAT-21-010 Policy-driven OCI layer unpacking")]
     public async Task Rejects_a_corrupted_header_checksum()
     {
         var archive = await WriteAsync((new TarHeader { Name = "a", Kind = TarEntryKind.Directory, Mode = 0x1ED }, null)).ConfigureAwait(false);
         archive[0] ^= 0x20;
 
-        _ = await Assert.ThrowsAnyAsync<Exception>(async () => await ReadAllAsync(archive).ConfigureAwait(false)).ConfigureAwait(false);
+        _ = await Assert.ThrowsAsync<Exception>(async () => await ReadAllAsync(archive).ConfigureAwait(false)).ConfigureAwait(false);
     }
 
-    [Fact]
-    [Feature("FEAT-21")]
-    [Requirement("FEAT-21-010")]
+    [TestMethod]
+
+    [TestProperty(Metadata.Requirement, "FEAT-21/FEAT-21-010 Policy-driven OCI layer unpacking")]
     public async Task Rejects_archives_truncated_inside_content()
     {
         var archive = await WriteAsync((new TarHeader { Name = "a", Kind = TarEntryKind.RegularFile, Mode = 0x1A4, Size = 2048 }, new byte[2048])).ConfigureAwait(false);
 
-        _ = await Assert.ThrowsAnyAsync<Exception>(async () => await ReadAllAsync(archive[..1024]).ConfigureAwait(false)).ConfigureAwait(false);
+        _ = await Assert.ThrowsAsync<Exception>(async () => await ReadAllAsync(archive[..1024]).ConfigureAwait(false)).ConfigureAwait(false);
     }
 
-    [Fact]
-    [Feature("FEAT-21")]
-    [Requirement("FEAT-21-010")]
+    [TestMethod]
+
+    [TestProperty(Metadata.Requirement, "FEAT-21/FEAT-21-010 Policy-driven OCI layer unpacking")]
     public async Task Reads_archives_written_by_the_base_class_library()
     {
         using var output = new MemoryStream();
@@ -91,20 +92,20 @@ public sealed class TarCodecTests
             {
                 DataStream = new MemoryStream("content"u8.ToArray()),
             };
-            await writer.WriteEntryAsync(entry).ConfigureAwait(false);
+            await writer.WriteEntryAsync(entry, TestContext.CancellationToken).ConfigureAwait(false);
         }
 
         var entries = await ReadAllAsync(output.ToArray()).ConfigureAwait(false);
 
-        Assert.Equal(new string('n', 150), Assert.Single(entries).Header.Name);
-        Assert.Equal("content"u8.ToArray(), entries[0].Content);
+        Assert.AreEqual(new string('n', 150), Assert.ContainsSingle(entries).Header.Name);
+        Assert.AreSequenceEqual("content"u8.ToArray(), entries[0].Content);
     }
 
-    [Theory]
-    [Feature("FEAT-21")]
-    [Requirement("FEAT-21-012")]
-    [InlineData(1)]
-    [InlineData(4_000_000)]
+    [TestMethod]
+
+    [TestProperty(Metadata.Requirement, "FEAT-21/FEAT-21-012 Compression and diff ID verification")]
+    [DataRow(1)]
+    [DataRow(4_000_000)]
     public async Task Zstd_round_trips(int length)
     {
         var content = new byte[length];
@@ -114,31 +115,31 @@ public sealed class TarCodecTests
         var decompressor = new ZstdDecompressionStream(new MemoryStream(compressed));
         await using var decompressorScope = decompressor.ConfigureAwait(false);
         using var output = new MemoryStream();
-        await decompressor.CopyToAsync(output).ConfigureAwait(false);
+        await decompressor.CopyToAsync(output, TestContext.CancellationToken).ConfigureAwait(false);
 
-        Assert.Equal(content, output.ToArray());
+        Assert.AreSequenceEqual(content, output.ToArray());
     }
 
-    [Fact]
-    [Feature("FEAT-21")]
-    [Requirement("FEAT-21-012")]
+    [TestMethod]
+
+    [TestProperty(Metadata.Requirement, "FEAT-21/FEAT-21-012 Compression and diff ID verification")]
     public async Task Zstd_rejects_truncated_frames()
     {
         var compressed = await LayerBuilder.CompressAsync(Encoding.ASCII.GetBytes(new string('z', 100_000)), OciCompression.Zstd).ConfigureAwait(false);
         var decompressor = new ZstdDecompressionStream(new MemoryStream(compressed[..^4]));
         await using var decompressorScope = decompressor.ConfigureAwait(false);
 
-        var error = await Assert.ThrowsAsync<StorageException>(async () => await decompressor.CopyToAsync(Stream.Null).ConfigureAwait(false)).ConfigureAwait(false);
+        var error = await Assert.ThrowsExactlyAsync<StorageException>(async () => await decompressor.CopyToAsync(Stream.Null, TestContext.CancellationToken).ConfigureAwait(false)).ConfigureAwait(false);
 
-        Assert.Equal(StorageErrorCodes.DecompressionFailed, error.Code);
+        Assert.AreEqual(StorageErrorCodes.DecompressionFailed, error.Code);
     }
 
     // Single raw block "a"; the window descriptor byte encodes windowLog = 10 + (descriptor >> 3).
-    [Theory]
-    [Feature("FEAT-21")]
-    [Requirement("FEAT-21-012")]
-    [InlineData(0x88, true)]
-    [InlineData(0x90, false)]
+    [TestMethod]
+
+    [TestProperty(Metadata.Requirement, "FEAT-21/FEAT-21-012 Compression and diff ID verification")]
+    [DataRow((byte)0x88, true)]
+    [DataRow((byte)0x90, false)]
     public async Task Zstd_frames_declaring_a_window_above_the_limit_are_rejected(byte windowDescriptor, bool accepted)
     {
         byte[] frame = [0x28, 0xB5, 0x2F, 0xFD, 0x00, windowDescriptor, 0x09, 0x00, 0x00, (byte)'a'];
@@ -148,13 +149,13 @@ public sealed class TarCodecTests
 
         if (accepted)
         {
-            await decompressor.CopyToAsync(output).ConfigureAwait(false);
-            Assert.Equal("a"u8.ToArray(), output.ToArray());
+            await decompressor.CopyToAsync(output, TestContext.CancellationToken).ConfigureAwait(false);
+            Assert.AreSequenceEqual("a"u8.ToArray(), output.ToArray());
         }
         else
         {
-            var error = await Assert.ThrowsAsync<StorageException>(async () => await decompressor.CopyToAsync(output).ConfigureAwait(false)).ConfigureAwait(false);
-            Assert.Equal(StorageErrorCodes.DecompressionFailed, error.Code);
+            var error = await Assert.ThrowsExactlyAsync<StorageException>(async () => await decompressor.CopyToAsync(output, TestContext.CancellationToken).ConfigureAwait(false)).ConfigureAwait(false);
+            Assert.AreEqual(StorageErrorCodes.DecompressionFailed, error.Code);
         }
     }
 
@@ -188,4 +189,6 @@ public sealed class TarCodecTests
 
         return entries;
     }
+
+    public TestContext TestContext { get; set; } = null!;
 }

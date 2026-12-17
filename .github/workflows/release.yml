@@ -112,18 +112,19 @@ jobs:
               --group "mauve-storage-$VERSION"
           done
 
-  draft:
+  github-release:
     needs: [build, stage]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: write
+      actions: write
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: release-bundle
           path: release
-      - name: Create draft GitHub Release
+      - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
@@ -134,4 +135,6 @@ jobs:
           flags=()
           if [[ "$VERSION" == *-* ]]; then flags+=(--prerelease); fi
           gh release create "$TAG" ./*.nupkg ./*.snupkg ./*.json ./validation-gaps.md ./release-notes.md ./SHA256SUMS \
-            --repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "$TAG" --notes-file release-notes.md "${flags[@]}"
+            --repo "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" --notes-file release-notes.md "${flags[@]}"
+          # Releases created with GITHUB_TOKEN do not trigger the release-published docs run.
+          gh workflow run docs.yml --repo "$GITHUB_REPOSITORY" -f tag="$TAG"

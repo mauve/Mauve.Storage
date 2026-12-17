@@ -13,11 +13,10 @@ namespace Mauve.Storage.Tests;
 /// to <c>artifacts/perf/mauve-storage-&lt;arch&gt;.json</c>. Allocation budgets are process-wide and run in
 /// a collection that disables parallelization; latency medians use a wide tolerance for host noise.
 /// </summary>
-[CollectionDefinition(CollectionName, DisableParallelization = true)]
-[Collection(CollectionName)]
+[TestClass]
+[DoNotParallelize]
 public sealed class PerformanceTests
 {
-    private const string CollectionName = "Storage performance";
     private const int Entries = 2_000;
     private const int LatencyIterations = 9;
 
@@ -27,9 +26,9 @@ public sealed class PerformanceTests
 
     private static readonly Lock ResultsLock = new();
 
-    [Fact(Requires = StorageTestLane.OptimizedBuild)]
-    [Feature("FEAT-21")]
-    [Requirement("FEAT-21-020")]
+    [TestMethod(Requires = StorageTestLane.OptimizedBuild)]
+
+    [TestProperty(Metadata.Requirement, "FEAT-21/FEAT-21-020 Bounded streaming and performance evidence")]
     public async Task Layer_unpack_stays_within_the_allocation_and_latency_baselines()
     {
         var layer = await RepresentativeLayer().BuildAsync(OciCompression.Uncompressed).ConfigureAwait(false);
@@ -46,9 +45,9 @@ public sealed class PerformanceTests
         AssertWithinBaseline("unpackMicrosecondsPerEntryMedian", (long)(Median(samples) / Entries));
     }
 
-    [Fact(Requires = StorageTestLane.OptimizedBuild)]
-    [Feature("FEAT-21")]
-    [Requirement("FEAT-21-020")]
+    [TestMethod(Requires = StorageTestLane.OptimizedBuild)]
+
+    [TestProperty(Metadata.Requirement, "FEAT-21/FEAT-21-020 Bounded streaming and performance evidence")]
     public async Task Overlay_container_preparation_stays_within_the_latency_baseline()
     {
         var test = await TestStore.CreateAsync(StorageBackendKind.Overlay).ConfigureAwait(false);
@@ -56,13 +55,13 @@ public sealed class PerformanceTests
         var layers = new OciLayerStore(test.Store);
         var layer = await RepresentativeLayer().BuildAsync(OciCompression.Uncompressed).ConfigureAwait(false);
         await OciLayerStoreTests.IngestAsync(test, layer).ConfigureAwait(false);
-        var image = await layers.UnpackAsync([layer.Descriptor], new OciUnpackOptions { Policy = OciLayerStoreTests.PortablePolicy }, test.Lease).ConfigureAwait(false);
+        var image = await layers.UnpackAsync([layer.Descriptor], new OciUnpackOptions { Policy = OciLayerStoreTests.PortablePolicy }, test.Lease, TestContext.CancellationToken).ConfigureAwait(false);
 
         var samples = new double[LatencyIterations];
         for (var index = -1; index < samples.Length; index++)
         {
             var started = Stopwatch.GetTimestamp();
-            var container = await layers.CreateContainerAsync(SnapshotKey.Create("container/" + (index + 1)), image.ChainId, null, test.Lease).ConfigureAwait(false);
+            var container = await layers.CreateContainerAsync(SnapshotKey.Create("container/" + (index + 1)), image.ChainId, null, test.Lease, TestContext.CancellationToken).ConfigureAwait(false);
             await using (container.ConfigureAwait(false))
             {
                 _ = container.GetMountPlan();
@@ -76,15 +75,15 @@ public sealed class PerformanceTests
         AssertWithinBaseline("overlayPrepareMicrosecondsMedian", (long)Median(samples));
     }
 
-    [Fact(Requires = StorageTestLane.OptimizedBuild)]
-    [Feature("FEAT-21")]
-    [Requirement("FEAT-21-020")]
+    [TestMethod(Requires = StorageTestLane.OptimizedBuild)]
+
+    [TestProperty(Metadata.Requirement, "FEAT-21/FEAT-21-020 Bounded streaming and performance evidence")]
     public async Task Commit_export_stays_within_the_allocation_baseline()
     {
         var test = await TestStore.CreateAsync(StorageBackendKind.Overlay).ConfigureAwait(false);
         await using var testScope = test.ConfigureAwait(false);
         var layers = new OciLayerStore(test.Store);
-        var container = await layers.CreateContainerAsync(SnapshotKey.Create("work"), null, null, test.Lease).ConfigureAwait(false);
+        var container = await layers.CreateContainerAsync(SnapshotKey.Create("work"), null, null, test.Lease, TestContext.CancellationToken).ConfigureAwait(false);
         await using var containerScope = container.ConfigureAwait(false);
         using (var writer = container.OpenWriter(SnapshotStoreTests.WriterOptions))
         {
@@ -97,12 +96,12 @@ public sealed class PerformanceTests
         }
 
         var options = new OciCommitOptions { Compression = OciCompression.Uncompressed };
-        _ = await layers.ExportDiffAsync(container.Key, Stream.Null, options).ConfigureAwait(false);
+        _ = await layers.ExportDiffAsync(container.Key, Stream.Null, options, TestContext.CancellationToken).ConfigureAwait(false);
         var allocated = new long[LatencyIterations];
         for (var index = 0; index < allocated.Length; index++)
         {
             var before = GC.GetTotalAllocatedBytes(precise: true);
-            _ = await layers.ExportDiffAsync(container.Key, Stream.Null, options).ConfigureAwait(false);
+            _ = await layers.ExportDiffAsync(container.Key, Stream.Null, options, TestContext.CancellationToken).ConfigureAwait(false);
             allocated[index] = GC.GetTotalAllocatedBytes(precise: true) - before;
         }
 
@@ -154,8 +153,8 @@ public sealed class PerformanceTests
         var tolerance = entry.GetProperty("tolerance").GetDouble();
         var limit = (long)Math.Ceiling(expected * tolerance);
         RecordResult(metric, measured, expected, limit);
-        Assert.True(
-            measured <= limit,
+        Assert.IsLessThanOrEqualTo(
+            limit, measured,
             $"{metric} measured {measured}, above the pinned baseline {expected} x {tolerance} = {limit}.");
     }
 
@@ -208,4 +207,6 @@ public sealed class PerformanceTests
             writer.WriteEndObject();
         }
     }
+
+    public TestContext TestContext { get; set; } = null!;
 }
