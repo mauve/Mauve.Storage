@@ -6,7 +6,11 @@ namespace Mauve.Storage;
 
 /// <summary>Metadata of an entry in a committed snapshot.</summary>
 public sealed record SnapshotReadEntry(
-    SnapshotEntryType Type, long Size, uint Mode, uint UserId, uint GroupId, string? LinkTarget);
+    SnapshotEntryType Type, long Size, uint Mode, uint UserId, uint GroupId, string? LinkTarget)
+{
+    /// <summary>The entry's last-modified time.</summary>
+    public DateTimeOffset ModifiedTime { get; init; } = DateTimeOffset.UnixEpoch;
+}
 
 /// <summary>
 /// Bounded, contained reads from a committed snapshot. The store must
@@ -450,6 +454,10 @@ public sealed class SnapshotReader : IAsyncDisposable
             stat.IsDirectory ? SnapshotEntryType.Directory :
             stat.IsSymlink ? SnapshotEntryType.Symlink :
             throw new StorageException(StorageErrorCodes.LayerRejected, "the requested entry type is unsupported");
-        return new SnapshotReadEntry(type, stat.Size, stat.Permissions, stat.UserId, stat.GroupId, entry.LinkTarget);
+        return new SnapshotReadEntry(type, stat.Size, stat.Permissions, stat.UserId, stat.GroupId, entry.LinkTarget)
+        {
+            ModifiedTime = DateTimeOffset.FromUnixTimeSeconds(stat.ModifySeconds)
+                .AddTicks(stat.ModifyNanoseconds / 100),
+        };
     }
 }

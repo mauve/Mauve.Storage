@@ -572,16 +572,18 @@ implement directory export, staging, publication or production Local wiring.
 ### FEAT-21-027 - No-link full-tree metadata and directory listing
 
 A leased reader for a complete-tree snapshot MAY inspect final-entry metadata
-or list a directory without following any source symlinks or crossing mounts.
-Final symlink metadata is returned without following the link. Directory
-listing MUST pin and verify the directory, reopen it through a verified procfs
-descriptor directory, return sorted valid names and enforce the existing
-100,000-entry maximum. It MUST reject changed or unverifiable metadata.
+including modification time, or list a directory without following any source
+symlinks or crossing mounts. Final symlink metadata is returned without
+following the link. Directory listing MUST pin and verify the directory,
+reopen it through a verified procfs descriptor directory, return sorted valid
+names and enforce the existing 100,000-entry maximum. It MUST reject changed
+or unverifiable metadata.
 Delta-tree snapshots MUST reject both operations with `MS-STORAGE-0002`.
 
 **Acceptance:** Storage component tests cover regular and missing entries,
-final symlinks, intermediate and directory symlinks, listing order and bounds,
-directory mutation, a non-procfs descriptor directory and delta-tree rejection.
+writer-supplied modification times, final symlinks, intermediate and directory
+symlinks, listing order and bounds, directory mutation, a non-procfs descriptor
+directory and delta-tree rejection.
 
 **Security:** A source symlink or mount crossing cannot redirect traversal
 outside the snapshot. Listing establishes a bounded observation, not an

@@ -775,6 +775,32 @@ public sealed class SnapshotReaderTests
     [Fact]
     [Feature("FEAT-21")]
     [Requirement("FEAT-21-027")]
+    public async Task No_link_full_tree_metadata_includes_file_modification_time()
+    {
+        var test = await TestStore.CreateAsync().ConfigureAwait(false);
+        await using var testScope = test.ConfigureAwait(false);
+        var key = SnapshotKey.Create("no-links/mtime");
+        var active = await test.Store.Snapshots.PrepareAsync(
+            SnapshotKey.Create("no-links/mtime-active"), null, null, test.Lease).ConfigureAwait(false);
+        await using (active.ConfigureAwait(false))
+        {
+            using (var writer = active.OpenWriter(SnapshotStoreTests.WriterOptions))
+            {
+                await SnapshotStoreTests.WriteAsync(writer, "file", "content").ConfigureAwait(false);
+                writer.Complete();
+            }
+
+            _ = await active.CommitAsync(key).ConfigureAwait(false);
+        }
+
+        var reader = await test.Store.Snapshots.OpenReaderAsync(key).ConfigureAwait(false);
+        await using var readerScope = reader.ConfigureAwait(false);
+        Assert.Equal(SnapshotStoreTests.File.ModifiedTime, reader.StatNoLinks("file")?.ModifiedTime);
+    }
+
+    [Fact]
+    [Feature("FEAT-21")]
+    [Requirement("FEAT-21-027")]
     public async Task No_link_full_tree_inspection_rejects_overlay()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
