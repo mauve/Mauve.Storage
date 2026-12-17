@@ -1,0 +1,122 @@
+name: Publish documentation
+
+# Publishes the versioned documentation site to the gh-pages branch:
+# - a published GitHub Release publishes /<version>/ (and refreshes /latest/ and the root mirror
+#   when it is the newest stable release);
+# - a push to main publishes the /main/ preview;
+# - a manual run publishes an existing release tag, for example to backfill older versions.
+
+on:
+  release:
+    types: [published]
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to publish, for example v1.1.0
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+# Main previews supersede each other; each release or tag publish runs on its own so it is never
+# dropped. Concurrent runs are reconciled by rebuilding the gh-pages tree when a push is rejected.
+concurrency:
+  group: docs-pages-${{ github.event_name == 'push' && 'main' || github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
+
+jobs:
+  publish:
+    if: vars.DOCS_HOSTED_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - name: Resolve documented version
+        id: target
+        env:
+          EVENT: ${{ github.event_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+          SHA: ${{ github.sha }}
+        run: |
+          case "$EVENT" in
+            push) ref="$SHA"; version=main ;;
+            release) ref="$RELEASE_TAG"; version="${RELEASE_TAG#v}" ;;
+            workflow_dispatch) ref="$INPUT_TAG"; version="${INPUT_TAG#v}" ;;
+            *) echo "Unsupported event $EVENT" >&2; exit 1 ;;
+          esac
+          if [[ "$version" != main && ! "$ref" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "Expected a release tag such as v1.2.3 or v1.2.3-beta.1, got '$ref'." >&2
+            exit 1
+          fi
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Check out documentation tooling
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          path: tooling
+      - name: Check out documented source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          ref: ${{ steps.target.outputs.ref }}
+          path: source
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          dotnet-version: |
+            10.0.404
+            11.0.100
+      # Step variables are prefixed with DOCS_ because MSBuild reads environment variables as
+      # properties: VERSION=main would become $(Version) and break restore.
+      - name: Build documentation
+        env:
+          DOCS_REF: ${{ steps.target.outputs.ref }}
+          DOCS_VERSION: ${{ steps.target.outputs.version }}
+        run: |
+          bash tooling/scripts/build-docs.sh --source source --ref "$DOCS_REF" \
+            --version "$DOCS_VERSION" --out "$RUNNER_TEMP/docs"
+      - name: Publish to gh-pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DOCS_VERSION: ${{ steps.target.outputs.version }}
+          DOCS_REF: ${{ steps.target.outputs.ref }}
+        run: |
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          # Rebuilds the gh-pages tree from the current remote branch, so a push rejected because
+          # another run published first is resolved by retrying on top of that run's result.
+          publish() {
+            rm -rf pages
+            git init -q pages || return 1
+            git -C pages remote add origin "https://github.com/$GITHUB_REPOSITORY.git" || return 1
+            git -C pages config http.https://github.com/.extraheader "$auth" || return 1
+            git -C pages config user.name "github-actions[bot]" || return 1
+            git -C pages config user.email "41898282+github-actions[bot]@users.noreply.github.com" || return 1
+            if git -C pages ls-remote --exit-code --heads origin gh-pages >/dev/null; then
+              git -C pages fetch -q --depth 1 origin gh-pages || return 1
+              git -C pages checkout -q -b gh-pages FETCH_HEAD || return 1
+            else
+              git -C pages checkout -q --orphan gh-pages || return 1
+            fi
+            dotnet run --project tooling/eng/docs/DocsTool/DocsTool.csproj -c Release --no-build -- publish \
+              --site "$RUNNER_TEMP/docs/site" --version "$DOCS_VERSION" --pages pages || return 1
+            git -C pages add -A || return 1
+            if git -C pages diff --cached --quiet; then
+              echo "No documentation changes."
+              return 0
+            fi
+            git -C pages commit -q -m "Publish documentation $DOCS_VERSION from $DOCS_REF" || return 1
+            git -C pages push -q origin gh-pages
+          }
+          for attempt in 1 2 3 4 5; do
+            if publish; then
+              exit 0
+            fi
+            echo "Publishing attempt $attempt failed; retrying on the current gh-pages branch." >&2
+            sleep $((attempt * 15))
+          done
+          exit 1

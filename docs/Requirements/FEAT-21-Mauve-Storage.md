@@ -17,7 +17,7 @@ materialization of seekable layers (eStargz, SOCI) is **PLANNED**; the
 `IBlobRangeSource` seam exists and requests for lazy materialization fail
 closed.
 
-Mauve.Fleet adoption is **IMPLEMENTED** for pull, strict unpack, and
+Mauve.Fleet adoption (tracked in the Mauve.Fleet repository) is **IMPLEMENTED** for pull, strict unpack, and
 generation roots: Fleet keeps an overlay store at `<ImageRoot>/store`, keeps a
 `fleet/image-v2/<digest>` reference per unpacked image, and mounts each generation
 root through the root-only `MountedRootFs` (ADR-0020 decision 5). Fleet does
@@ -26,7 +26,7 @@ accumulate; that integration is **PLANNED**.
 
 ## Capability
 
-A Fleet-independent .NET library stores OCI blobs by digest, unpacks OCI image
+A standalone .NET library stores OCI blobs by digest, unpacks OCI image
 layers into shared, immutable, chain-addressed snapshots, and creates writable
 container root filesystems on top of them. It uses one of three backends:
 btrfs subvolume snapshots, reflink clones (`FICLONE`), or overlayfs layer
@@ -43,16 +43,16 @@ Mauve.Fleet flattened every image into one directory per image digest, ignored
 ownership and extended attributes, supported only gzip, and had no layer
 sharing, eviction, quotas, or commit. The storage code depended on
 `Mauve.Fleet` metrics, so it could not be reused. `Mauve.Storage` is a separate
-product root that is meant to be extracted, like `Mauve.Sandbox` (FEAT-20).
+product root in its own repository, like `Mauve.Sandbox`, which it consumes as a
+NuGet package.
 It depends only on the BCL, `Microsoft.Extensions.Logging.Abstractions`,
 `Mauve.Sandbox`, and a pinned, statically linked libzstd. It never depends on a
 `Mauve.Fleet*` project
-([ADR-0020](../docs/architecture/ADR-0020-reusable-oci-storage.md)). The
+([ADR-0020](../Architecture/ADR-0020-reusable-oci-storage.md)). The
 registry client, authentication, and image manifest and tag records stay in
-`Mauve.Fleet.Oci` (FEAT-07). Mauve.Fleet chooses the strict unpack policy and
-the overlay backend on the appliance's ext4 state filesystem (FEAT-09). Its
-boot imports blobs from the earlier `<ImageRoot>/blobs` layout once and deletes
-the earlier flattened image and overlay trees (FEAT-07-003).
+`Mauve.Fleet.Oci`. Mauve.Fleet chooses the strict unpack policy and the overlay
+backend on the appliance's ext4 state filesystem, and migrates its earlier
+flattened image layout itself.
 
 ## Requirements
 
@@ -64,8 +64,9 @@ reference a `Mauve.Fleet*` project or package and MUST NOT contain `MF-`
 diagnostic codes. They MAY reference `Mauve.Sandbox`. `Mauve.Sandbox` MUST NOT
 reference `Mauve.Storage*`.
 
-**Acceptance:** repository governance rejects a forbidden reference or code
-with `MF-GOV-0009`, and governance self-test fixtures prove each direction.
+**Acceptance:** the repository restores and builds without any `Mauve.Fleet*`
+package and the project files carry no such reference; `Mauve.Sandbox` is
+consumed only as a published package.
 
 **Security:** the reusable storage boundary cannot silently acquire Fleet
 policy, secrets handling, or diagnostics.
@@ -789,7 +790,7 @@ is used as a tag; one increment per blob, layer, or collection.
 
 **Dashboards:** none defined yet; consumers MAY alert on
 non-`unpacked`/`reused` outcomes. Mauve.Fleet keeps its own
-`mauve.fleet.oci.*` instruments (`docs/metrics.md`).
+`mauve.fleet.oci.*` instruments.
 
 **Tests:** `MetricsTests` listen to the `Mauve.Storage` meter and check
 the unpack outcome, the ingested bytes, and the reclaimed bytes.
@@ -816,17 +817,15 @@ enforcement and usage reporting, a mounted maximum-depth overlay chain, and
 full-fidelity mounts. The rootless lane runs with
 `MAUVE_STORAGE_ROOTLESS_TESTS=1` on a host that permits unprivileged user
 namespaces. Gated tests declare their lane with
-`FeatureFact(..., Requires = StorageTestLane.X)`; when a lane's requirement is
+`[Fact(Requires = StorageTestLane.X)]`; when a lane's requirement is
 not met, xUnit reports the test as **skipped**, so a skipped lane is never
 counted as a pass. `PerformanceTests` record unpack, clone, and commit
-evidence (FEAT-21-020, under the FEAT-11-011 performance gate); they require
+evidence (FEAT-21-020); they require
 `StorageTestLane.OptimizedBuild` and are skipped in non-optimized (Debug)
 builds, whose allocations do not represent the pinned Release baselines.
-Mauve.Fleet
-integration (pull, strict unpack, `verify-oci`, generation mounts, and legacy
-migration) is covered by `tests/Mauve.Fleet.Tests` and
-`tests/Mauve.Fleet.Appliance.Tests`; appliance QEMU and Azure
-lanes are environment-gated and are not evidence unless they ran.
+Mauve.Fleet integration (pull, strict unpack, generation mounts, and legacy
+migration) is covered by the Mauve.Fleet repository; appliance QEMU and Azure
+lanes are environment-gated there and are not evidence for this repository.
 `ContainedTreeReaderTests` exercise the internal single-tree primitives of
 FEAT-21-021; `SnapshotReaderTests` exercise the full-tree reader of
 FEAT-21-022 and FEAT-21-023. `ContainedTreeReaderTests` and
@@ -834,9 +833,9 @@ FEAT-21-022 and FEAT-21-023. `ContainedTreeReaderTests` and
 They also cover the no-link inspection of FEAT-21-027.
 `SnapshotReaderTests` cover merged no-link listing under FEAT-21-029.
 `PinnedSnapshotMountPlanTests` exercise
-FEAT-21-024 plan validation and ownership; the separate Mauve.Build Privileged
-CLI tests exercise real overlay sandbox mounts. Component contracts alone are
-not Mauve.Build E2E evidence.
+FEAT-21-024 plan validation and ownership; real overlay sandbox mounts are
+exercised only by consumers' privileged tests. Component contracts alone are
+not end-to-end evidence.
 
 ## Diagrams
 
@@ -844,7 +843,7 @@ not Mauve.Build E2E evidence.
 
 ```mermaid
 flowchart LR
-    FLEET["Mauve.Fleet.Oci / Mauve.Fleet.Kernel"] --> OCI["Mauve.Storage.Oci<br/>OciLayerStore"]
+    CONSUMER["Consumer application"] --> OCI["Mauve.Storage.Oci<br/>OciLayerStore"]
     OCI --> CORE["Mauve.Storage<br/>StorageStore / BlobStore / SnapshotStore"]
     CORE --> OVL["Mauve.Storage.Overlay"]
     CORE --> BTRFS["Mauve.Storage.Btrfs"]

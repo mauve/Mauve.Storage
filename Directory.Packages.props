@@ -14,5 +14,7 @@
     <PackageVersion Include="xunit" Version="2.9.3" />
     <PackageVersion Include="Mauve.Governance.Testing.XunitV2" Version="0.22.0" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.4" />
+    <PackageVersion Include="Mauve.Cli" Version="1.2.0" />
+    <PackageVersion Include="Mauve.Cli.Generators" Version="1.2.0" />
   </ItemGroup>
 </Project>

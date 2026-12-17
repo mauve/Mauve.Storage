@@ -13,7 +13,20 @@
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
     <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <EnablePackageValidation>true</EnablePackageValidation>
+    <MauveGovernanceChangelogPath>$(MSBuildThisFileDirectory)../CHANGELOG.md</MauveGovernanceChangelogPath>
   </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Mauve.Governance.Build" PrivateAssets="all" />
+  </ItemGroup>
+
+  <Import Project="../eng/docs/Llms.targets" />
+  <Target Name="AddMauveStorageLlmsTxtToPackage" BeforeTargets="_GetPackageFiles" DependsOnTargets="GenerateMauveStorageLlmsTxt">
+    <ItemGroup>
+      <None Include="$(MauveStorageLlmsTxtPath)" Pack="true" PackagePath="/" />
+    </ItemGroup>
+  </Target>
 
   <ItemGroup>
     <None Include="$(MSBuildThisFileDirectory)Mauve.Storage/README.md" Pack="true" PackagePath="/" Link="README.md" />

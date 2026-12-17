@@ -2,6 +2,10 @@
 
 **Status:** Accepted
 
+> This ADR was written in Mauve.Fleet and moved with `Mauve.Storage` into its own
+> repository. References to Fleet describe its original consumer; Fleet-side
+> adoption is tracked in the Mauve.Fleet repository.
+
 ## Context
 
 Mauve.Fleet unpacked every image into one flattened directory per image digest
@@ -11,7 +15,7 @@ Mauve.Fleet unpacked every image into one flattened directory per image digest
 attributes were dropped, only gzip was supported, nothing was evicted, there
 were no quotas, and a container could not be committed. Both storage types
 depended on `Mauve.Fleet` metrics. Sandboxed workloads outside Fleet need the
-same storage, and the goal is to extract it with `Mauve.Sandbox` (ADR-0018).
+same storage, so it became its own product alongside `Mauve.Sandbox` (ADR-0018).
 
 ## Decision
 
@@ -22,7 +26,8 @@ same storage, and the goal is to extract it with `Mauve.Sandbox` (ADR-0018).
    `Mauve.Storage.Btrfs`, `Mauve.Storage.Reflink`. It may depend on the BCL,
    `Microsoft.Extensions.Logging.Abstractions`, `Mauve.Sandbox`, and a pinned
    static libzstd. It never depends on `Mauve.Fleet*`, and `Mauve.Sandbox` never
-   depends on it. Governance enforces both directions (`MF-GOV-0009`).
+   depends on it. `Mauve.Sandbox` is consumed as a published NuGet package, so the
+   dependency direction is enforced by the repository boundary.
    Diagnostics use `MS-STORAGE-NNNN`.
 2. **Containerd-style snapshot model.** Snapshots are prepared (writable),
    viewed (read-only), committed (immutable), and removed. Unpacked layers are
@@ -69,7 +74,7 @@ same storage, and the goal is to extract it with `Mauve.Sandbox` (ADR-0018).
    containment, hard-link, device, FIFO, and set-ID rules are unchanged.
 8. **libzstd, pinned and statically linked.** zstd layers need a decoder that
    the BCL does not provide. libzstd (BSD-3-Clause) is pinned by SHA-256 in
-   `image/versions.env`, built from source, and statically linked into Native
+   `eng/versions.env`, built from source, and statically linked into Native
    AOT binaries.
 9. **Lazy pull is a seam only.** `IBlobRangeSource` defines range reads for
    eStargz and SOCI; lazy materialization fails closed until a FUSE

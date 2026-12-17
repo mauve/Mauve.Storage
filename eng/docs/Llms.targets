@@ -1,0 +1,18 @@
+<Project>
+  <!--
+    Packs llms.txt at the package root with its documentation links pinned to the package version
+    (https://mauve.github.io/Mauve.Storage/latest/ becomes .../<PackageVersion>/).
+  -->
+  <PropertyGroup>
+    <MauveStorageLlmsTxtSource>$(MSBuildThisFileDirectory)../../llms.txt</MauveStorageLlmsTxtSource>
+    <MauveStorageLlmsTxtPath>$(BaseIntermediateOutputPath)llms/llms.txt</MauveStorageLlmsTxtPath>
+  </PropertyGroup>
+
+  <Target Name="GenerateMauveStorageLlmsTxt">
+    <PropertyGroup>
+      <_MauveStorageLlmsTxt>$([System.IO.File]::ReadAllText('$(MauveStorageLlmsTxtSource)').Replace('https://mauve.github.io/Mauve.Storage/latest/', 'https://mauve.github.io/Mauve.Storage/$(PackageVersion)/').TrimEnd())</_MauveStorageLlmsTxt>
+    </PropertyGroup>
+    <!-- Escape so that semicolons in the text are not treated as item separators. -->
+    <WriteLinesToFile File="$(MauveStorageLlmsTxtPath)" Lines="$([MSBuild]::Escape('$(_MauveStorageLlmsTxt)'))" Overwrite="true" WriteOnlyWhenDifferent="true" />
+  </Target>
+</Project>

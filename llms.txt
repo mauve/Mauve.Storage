@@ -1,0 +1,34 @@
+# Mauve.Storage
+
+> Mauve.Storage is a NativeAOT-compatible Linux storage library for .NET 10. It stores OCI image content: digest-verified blobs, shared read-only layer snapshots, and writable container root filesystems on overlayfs, btrfs or reflink file systems, with commit, diff export, references, leases and garbage collection.
+
+This file is for AI coding agents. Read the rules below before writing or reviewing code that uses Mauve.Storage. The linked pages describe the same version as this file. A single-file version with full guides and an API summary is available as [llms-full.txt](https://mauve.github.io/Mauve.Storage/latest/llms-full.txt).
+
+## Rules for correct usage
+
+- Linux only. Packages: `Mauve.Storage` (core), `Mauve.Storage.Oci` (unpack, commit), and one backend: `Mauve.Storage.Overlay`, `Mauve.Storage.Btrfs` or `Mauve.Storage.Reflink`. Keep all at one version. Storage depends on `Mauve.Sandbox` for mount plans; it never depends on Mauve.Fleet.
+- Open stores with `StorageStore.OpenAsync(new StorageStoreOptions(path) ...)` and dispose them (`await using`). Several processes can share one store; locking and crash recovery are built in.
+- Blob ingest verifies digest and size before the blob is visible. Never bypass verification or trust unverified content.
+- Snapshots are active (writable), committed (immutable) or views (read-only). Layers are immutable once committed.
+- Hold a lease for everything you create or touch; unreferenced, unleased content is garbage collected. Use named references for durable roots.
+- Unpack with the strict or full-fidelity policy deliberately; path containment is enforced and unsafe entries fail closed with a coded error.
+- Overlay, btrfs and reflink backends need matching kernel and file-system support. Probe capabilities rather than assuming; rootless stores need unprivileged user namespaces.
+- Mount plans describe how to mount a snapshot; apply them inside a `Mauve.Sandbox` mount namespace or as root. Keep stores, leases and descriptor-pinned plans alive while mounted.
+- NativeAOT and trimming: no reflection; libzstd is linked statically.
+
+## Docs
+
+- [README](https://mauve.github.io/Mauve.Storage/latest/README.md): packages, installation and build.
+- [Features guide](https://mauve.github.io/Mauve.Storage/latest/FEATURES.md): every capability with limits and status.
+- [Diagnostic codes](https://mauve.github.io/Mauve.Storage/latest/docs/ERROR_CODES.md): every `MS-STORAGE-NNNN` code and operator action.
+- [Documentation site](https://mauve.github.io/Mauve.Storage/latest/): rendered guides and API reference.
+
+## API reference
+
+- [Mauve.Storage](https://mauve.github.io/Mauve.Storage/latest/api/Mauve.Storage.html): `StorageStore`, `BlobStore`, `ReferenceStore`, snapshots and mount plans.
+- [Mauve.Storage.Oci](https://mauve.github.io/Mauve.Storage/latest/api/Mauve.Storage.Oci.html), [Trees](https://mauve.github.io/Mauve.Storage/latest/api/Mauve.Storage.Trees.html), [Overlay](https://mauve.github.io/Mauve.Storage/latest/api/Mauve.Storage.Overlay.html), [Btrfs](https://mauve.github.io/Mauve.Storage/latest/api/Mauve.Storage.Btrfs.html), [Reflink](https://mauve.github.io/Mauve.Storage/latest/api/Mauve.Storage.Reflink.html), [Interop](https://mauve.github.io/Mauve.Storage/latest/api/Mauve.Storage.Interop.html)
+
+## Optional
+
+- [Changelog](https://mauve.github.io/Mauve.Storage/latest/CHANGELOG.md)
+- [Source repository](https://github.com/mauve/Mauve.Storage)

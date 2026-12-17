@@ -6,11 +6,11 @@ snapshots, and creates writable container root filesystems on top of them.
 Containers can be committed back into new layers and OCI layer blobs.
 
 The requirements are in
-[FEAT-21](../../Requirements/FEAT-21-Mauve-Storage.md). The design decisions
+[FEAT-21](https://github.com/mauve/Mauve.Storage/blob/main/docs/Requirements/FEAT-21-Mauve-Storage.md). The design decisions
 are in
-[ADR-0020](../../docs/architecture/ADR-0020-reusable-oci-storage.md).
+[ADR-0020](https://github.com/mauve/Mauve.Storage/blob/main/docs/Architecture/ADR-0020-reusable-oci-storage.md).
 Diagnostic codes use the `MS-STORAGE-NNNN` prefix and are listed in
-[ERROR_CODES.md](../../docs/ERROR_CODES.md).
+[ERROR_CODES.md](https://github.com/mauve/Mauve.Storage/blob/main/docs/ERROR_CODES.md).
 
 ## Packages
 
@@ -24,8 +24,7 @@ Diagnostic codes use the `MS-STORAGE-NNNN` prefix and are listed in
 
 The packages depend only on the BCL,
 `Microsoft.Extensions.Logging.Abstractions`, `Mauve.Sandbox` (for mount plans),
-and a pinned, statically linked libzstd. They never depend on `Mauve.Fleet`
-(governance check `MF-GOV-0009`).
+and a pinned, statically linked libzstd. They never depend on `Mauve.Fleet`.
 
 ## Concepts
 

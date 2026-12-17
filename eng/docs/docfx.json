@@ -1,0 +1,34 @@
+{
+  "$schema": "https://raw.githubusercontent.com/dotnet/docfx/main/schemas/docfx.schema.json",
+  "metadata": [
+    {
+      "src": [{ "src": "bin", "files": ["Mauve.Storage.dll", "Mauve.Storage.Oci.dll", "Mauve.Storage.Overlay.dll", "Mauve.Storage.Btrfs.dll", "Mauve.Storage.Reflink.dll"] }],
+      "dest": "api"
+    },
+    {
+      "src": [{ "src": "bin", "files": ["Mauve.Storage.dll", "Mauve.Storage.Oci.dll", "Mauve.Storage.Overlay.dll", "Mauve.Storage.Btrfs.dll", "Mauve.Storage.Reflink.dll"] }],
+      "dest": "apimd",
+      "outputFormat": "markdown"
+    }
+  ],
+  "build": {
+    "content": [
+      {
+        "files": ["**/*.md", "**/toc.yml", "api/**.yml"],
+        "exclude": ["_site/**", "apimd/**", "bin/**", "template/**"]
+      }
+    ],
+    "resource": [
+      { "files": ["llms.txt", "llms-full.txt"] }
+    ],
+    "template": ["default", "modern", "template"],
+    "globalMetadata": {
+      "_appName": "Mauve.Storage",
+      "_appTitle": "Mauve.Storage",
+      "_appFooter": "Mauve.Storage documentation",
+      "_enableSearch": true,
+      "_disableContribution": true
+    },
+    "dest": "_site"
+  }
+}
