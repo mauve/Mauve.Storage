@@ -3,19 +3,20 @@ using Mauve.Storage.Oci;
 
 namespace Mauve.Storage.Tests;
 
+[TestClass]
 public sealed class OciLayerStoreTests
 {
     internal static OciUnpackPolicy PortablePolicy => StorageTestEnvironment.PreservesOwnership ? OciUnpackPolicy.FullOci : OciUnpackPolicy.FullOciRootless;
 
     internal static OciUnpackPolicy PortableStrict => OciUnpackPolicy.Strict;
 
-    [Theory]
-    [Feature("FEAT-21")]
-    [Requirement("FEAT-21-010")]
-    [InlineData(StorageBackendKind.Reflink, OciCompression.Gzip)]
-    [InlineData(StorageBackendKind.Reflink, OciCompression.Zstd)]
-    [InlineData(StorageBackendKind.Overlay, OciCompression.Uncompressed)]
-    [InlineData(StorageBackendKind.Overlay, OciCompression.Zstd)]
+    [TestMethod]
+
+    [TestProperty(Metadata.Requirement, "FEAT-21/FEAT-21-010 Policy-driven OCI layer unpacking")]
+    [DataRow(StorageBackendKind.Reflink, OciCompression.Gzip)]
+    [DataRow(StorageBackendKind.Reflink, OciCompression.Zstd)]
+    [DataRow(StorageBackendKind.Overlay, OciCompression.Uncompressed)]
+    [DataRow(StorageBackendKind.Overlay, OciCompression.Zstd)]
     public async Task Unpacks_a_layer_chain_and_reuses_existing_chains(StorageBackendKind backend, OciCompression compression)
     {
         var test = await TestStore.CreateAsync(backend).ConfigureAwait(false);
@@ -25,27 +26,27 @@ public sealed class OciLayerStoreTests
         var top = await new LayerBuilder().File("etc/os-release", "top").Whiteout("etc/remove").Opaque("var").File("var/new", "n").BuildAsync(compression).ConfigureAwait(false);
         await IngestAsync(test, base_, top).ConfigureAwait(false);
 
-        var image = await layers.UnpackAsync([base_.Descriptor, top.Descriptor], new OciUnpackOptions { Policy = PortablePolicy }, test.Lease).ConfigureAwait(false);
-        var again = await layers.UnpackAsync([base_.Descriptor, top.Descriptor], new OciUnpackOptions { Policy = PortablePolicy }, test.Lease).ConfigureAwait(false);
+        var image = await layers.UnpackAsync([base_.Descriptor, top.Descriptor], new OciUnpackOptions { Policy = PortablePolicy }, test.Lease, TestContext.CancellationToken).ConfigureAwait(false);
+        var again = await layers.UnpackAsync([base_.Descriptor, top.Descriptor], new OciUnpackOptions { Policy = PortablePolicy }, test.Lease, TestContext.CancellationToken).ConfigureAwait(false);
 
-        Assert.Equal(ChainId.Compute([base_.Descriptor.DiffId!.Value, top.Descriptor.DiffId!.Value])[1], image.ChainId);
-        Assert.All(image.Layers, layer => Assert.False(layer.Reused));
-        Assert.All(again.Layers, layer => Assert.True(layer.Reused));
-        Assert.Equal(image.ChainId, again.ChainId);
+        Assert.AreEqual(ChainId.Compute([base_.Descriptor.DiffId!.Value, top.Descriptor.DiffId!.Value])[1], image.ChainId);
+        Check.All(image.Layers, layer => Assert.IsFalse(layer.Reused));
+        Check.All(again.Layers, layer => Assert.IsTrue(layer.Reused));
+        Assert.AreEqual(image.ChainId, again.ChainId);
 
-        var container = await layers.CreateContainerAsync(SnapshotKey.Create("container"), image.ChainId, null, test.Lease).ConfigureAwait(false);
+        var container = await layers.CreateContainerAsync(SnapshotKey.Create("container"), image.ChainId, null, test.Lease, TestContext.CancellationToken).ConfigureAwait(false);
         await using var containerScope = container.ConfigureAwait(false);
         var tree = await FlattenAsync(test, image.SnapshotKey).ConfigureAwait(false);
-        Assert.Equal("top", tree["etc/os-release"]);
-        Assert.False(tree.ContainsKey("etc/remove"));
-        Assert.False(tree.ContainsKey("var/old"));
-        Assert.Equal("n", tree["var/new"]);
-        Assert.Equal(image.SnapshotKey, (await test.Store.Snapshots.StatAsync(container.Key).ConfigureAwait(false))!.Parent);
+        Assert.AreEqual("top", tree["etc/os-release"]);
+        Assert.IsFalse(tree.ContainsKey("etc/remove"));
+        Assert.IsFalse(tree.ContainsKey("var/old"));
+        Assert.AreEqual("n", tree["var/new"]);
+        Assert.AreEqual(image.SnapshotKey, (await test.Store.Snapshots.StatAsync(container.Key, TestContext.CancellationToken).ConfigureAwait(false))!.Parent);
     }
 
-    [Fact]
-    [Feature("FEAT-21")]
-    [Requirement("FEAT-21-010")]
+    [TestMethod]
+
+    [TestProperty(Metadata.Requirement, "FEAT-21/FEAT-21-010 Policy-driven OCI layer unpacking")]
     public async Task Reused_chain_keeps_all_layer_blobs_leased_until_the_caller_releases_them()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -55,30 +56,30 @@ public sealed class OciLayerStoreTests
         await IngestAsync(test, first, second).ConfigureAwait(false);
         var layers = new OciLayerStore(test.Store);
         var options = new OciUnpackOptions { Policy = PortablePolicy };
-        var image = await layers.UnpackAsync([first.Descriptor, second.Descriptor], options, test.Lease).ConfigureAwait(false);
-        var reuseLease = await test.Store.AcquireLeaseAsync().ConfigureAwait(false);
+        var image = await layers.UnpackAsync([first.Descriptor, second.Descriptor], options, test.Lease, TestContext.CancellationToken).ConfigureAwait(false);
+        var reuseLease = await test.Store.AcquireLeaseAsync(TestContext.CancellationToken).ConfigureAwait(false);
         await using var reuseLeaseScope = reuseLease.ConfigureAwait(false);
 
-        var reused = await layers.UnpackAsync([first.Descriptor, second.Descriptor], options, reuseLease).ConfigureAwait(false);
+        var reused = await layers.UnpackAsync([first.Descriptor, second.Descriptor], options, reuseLease, TestContext.CancellationToken).ConfigureAwait(false);
         await test.Lease.DisposeAsync().ConfigureAwait(false);
         var evictAll = new GcOptions { MinimumAge = TimeSpan.Zero, Eviction = new EvictionPolicy(0, 1) };
-        _ = await test.Store.CollectGarbageAsync(evictAll).ConfigureAwait(false);
+        _ = await test.Store.CollectGarbageAsync(evictAll, TestContext.CancellationToken).ConfigureAwait(false);
 
-        Assert.All(reused.Layers, layer => Assert.True(layer.Reused));
-        Assert.NotNull(await test.Store.Snapshots.StatAsync(image.SnapshotKey).ConfigureAwait(false));
-        Assert.NotNull(await test.Store.Blobs.TryGetAsync(first.Descriptor.Digest).ConfigureAwait(false));
-        Assert.NotNull(await test.Store.Blobs.TryGetAsync(second.Descriptor.Digest).ConfigureAwait(false));
+        Check.All(reused.Layers, layer => Assert.IsTrue(layer.Reused));
+        Assert.IsNotNull(await test.Store.Snapshots.StatAsync(image.SnapshotKey, TestContext.CancellationToken).ConfigureAwait(false));
+        Assert.IsNotNull(await test.Store.Blobs.TryGetAsync(first.Descriptor.Digest, cancellationToken: TestContext.CancellationToken).ConfigureAwait(false));
+        Assert.IsNotNull(await test.Store.Blobs.TryGetAsync(second.Descriptor.Digest, cancellationToken: TestContext.CancellationToken).ConfigureAwait(false));
 
         await reuseLease.DisposeAsync().ConfigureAwait(false);
-        _ = await test.Store.CollectGarbageAsync(evictAll).ConfigureAwait(false);
-        Assert.Null(await test.Store.Snapshots.StatAsync(image.SnapshotKey).ConfigureAwait(false));
-        Assert.Null(await test.Store.Blobs.TryGetAsync(first.Descriptor.Digest).ConfigureAwait(false));
-        Assert.Null(await test.Store.Blobs.TryGetAsync(second.Descriptor.Digest).ConfigureAwait(false));
+        _ = await test.Store.CollectGarbageAsync(evictAll, TestContext.CancellationToken).ConfigureAwait(false);
+        Assert.IsNull(await test.Store.Snapshots.StatAsync(image.SnapshotKey, TestContext.CancellationToken).ConfigureAwait(false));
+        Assert.IsNull(await test.Store.Blobs.TryGetAsync(first.Descriptor.Digest, cancellationToken: TestContext.CancellationToken).ConfigureAwait(false));
+        Assert.IsNull(await test.Store.Blobs.TryGetAsync(second.Descriptor.Digest, cancellationToken: TestContext.CancellationToken).ConfigureAwait(false));
     }
 
-    [Fact]
-    [Feature("FEAT-21")]
-    [Requirement("FEAT-21-010")]
+    [TestMethod]
+
+    [TestProperty(Metadata.Requirement, "FEAT-21/FEAT-21-010 Policy-driven OCI layer unpacking")]
     public async Task Reused_chain_rejects_a_blob_removed_after_its_original_lease_ended()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -87,24 +88,24 @@ public sealed class OciLayerStoreTests
         await IngestAsync(test, layer).ConfigureAwait(false);
         var layers = new OciLayerStore(test.Store);
         var options = new OciUnpackOptions { Policy = PortablePolicy };
-        var image = await layers.UnpackAsync([layer.Descriptor], options, test.Lease).ConfigureAwait(false);
-        var snapshotLease = await test.Store.AcquireLeaseAsync().ConfigureAwait(false);
+        var image = await layers.UnpackAsync([layer.Descriptor], options, test.Lease, TestContext.CancellationToken).ConfigureAwait(false);
+        var snapshotLease = await test.Store.AcquireLeaseAsync(TestContext.CancellationToken).ConfigureAwait(false);
         await using var snapshotLeaseScope = snapshotLease.ConfigureAwait(false);
-        Assert.True(await test.Store.Snapshots.TryProtectAsync(image.SnapshotKey, snapshotLease).ConfigureAwait(false));
+        Assert.IsTrue(await test.Store.Snapshots.TryProtectAsync(image.SnapshotKey, snapshotLease, TestContext.CancellationToken).ConfigureAwait(false));
         await test.Lease.DisposeAsync().ConfigureAwait(false);
-        _ = await test.Store.CollectGarbageAsync(new GcOptions { MinimumAge = TimeSpan.Zero, Eviction = new EvictionPolicy(0, 1) }).ConfigureAwait(false);
-        Assert.Null(await test.Store.Blobs.TryGetAsync(layer.Descriptor.Digest).ConfigureAwait(false));
+        _ = await test.Store.CollectGarbageAsync(new GcOptions { MinimumAge = TimeSpan.Zero, Eviction = new EvictionPolicy(0, 1) }, TestContext.CancellationToken).ConfigureAwait(false);
+        Assert.IsNull(await test.Store.Blobs.TryGetAsync(layer.Descriptor.Digest, cancellationToken: TestContext.CancellationToken).ConfigureAwait(false));
 
-        var error = await Assert.ThrowsAsync<StorageException>(async () =>
-            await layers.UnpackAsync([layer.Descriptor], options, snapshotLease).ConfigureAwait(false)).ConfigureAwait(false);
+        var error = await Assert.ThrowsExactlyAsync<StorageException>(async () =>
+            await layers.UnpackAsync([layer.Descriptor], options, snapshotLease, TestContext.CancellationToken).ConfigureAwait(false)).ConfigureAwait(false);
 
-        Assert.Equal(StorageErrorCodes.NotFound, error.Code);
-        Assert.NotNull(await test.Store.Snapshots.StatAsync(image.SnapshotKey).ConfigureAwait(false));
+        Assert.AreEqual(StorageErrorCodes.NotFound, error.Code);
+        Assert.IsNotNull(await test.Store.Snapshots.StatAsync(image.SnapshotKey, TestContext.CancellationToken).ConfigureAwait(false));
     }
 
-    [Fact]
-    [Feature("FEAT-21")]
-    [Requirement("FEAT-21-010")]
+    [TestMethod]
+
+    [TestProperty(Metadata.Requirement, "FEAT-21/FEAT-21-010 Policy-driven OCI layer unpacking")]
     public async Task Reused_chain_rejects_a_blob_whose_size_has_changed()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -113,25 +114,25 @@ public sealed class OciLayerStoreTests
         await IngestAsync(test, layer).ConfigureAwait(false);
         var layers = new OciLayerStore(test.Store);
         var options = new OciUnpackOptions { Policy = PortablePolicy };
-        var image = await layers.UnpackAsync([layer.Descriptor], options, test.Lease).ConfigureAwait(false);
+        var image = await layers.UnpackAsync([layer.Descriptor], options, test.Lease, TestContext.CancellationToken).ConfigureAwait(false);
         var path = Path.Combine(test.Directory, "store", "blobs", "sha256", layer.Descriptor.Digest.Hex);
         File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
-        await File.WriteAllBytesAsync(path, new byte[layer.Blob.Length + 1]).ConfigureAwait(false);
+        await File.WriteAllBytesAsync(path, new byte[layer.Blob.Length + 1], TestContext.CancellationToken).ConfigureAwait(false);
 
-        var error = await Assert.ThrowsAsync<StorageException>(async () =>
-            await layers.UnpackAsync([layer.Descriptor], options, test.Lease).ConfigureAwait(false)).ConfigureAwait(false);
+        var error = await Assert.ThrowsExactlyAsync<StorageException>(async () =>
+            await layers.UnpackAsync([layer.Descriptor], options, test.Lease, TestContext.CancellationToken).ConfigureAwait(false)).ConfigureAwait(false);
 
-        Assert.Equal(StorageErrorCodes.DigestMismatch, error.Code);
-        Assert.NotNull(await test.Store.Snapshots.StatAsync(image.SnapshotKey).ConfigureAwait(false));
+        Assert.AreEqual(StorageErrorCodes.DigestMismatch, error.Code);
+        Assert.IsNotNull(await test.Store.Snapshots.StatAsync(image.SnapshotKey, TestContext.CancellationToken).ConfigureAwait(false));
     }
 
-    [Theory]
-    [Feature("FEAT-21")]
-    [Requirement("FEAT-21-012")]
-    [InlineData(DigestAlgorithm.Sha256, true)]
-    [InlineData(DigestAlgorithm.Sha256, false)]
-    [InlineData(DigestAlgorithm.Sha512, true)]
-    [InlineData(DigestAlgorithm.Sha512, false)]
+    [TestMethod]
+
+    [TestProperty(Metadata.Requirement, "FEAT-21/FEAT-21-012 Compression and diff ID verification")]
+    [DataRow(DigestAlgorithm.Sha256, true)]
+    [DataRow(DigestAlgorithm.Sha256, false)]
+    [DataRow(DigestAlgorithm.Sha512, true)]
+    [DataRow(DigestAlgorithm.Sha512, false)]
     public async Task Unpack_rejects_a_same_sized_blob_with_a_changed_compressed_digest(DigestAlgorithm algorithm, bool verifyDiffId)
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -140,24 +141,24 @@ public sealed class OciLayerStoreTests
         var digest = Digest.Compute(layer.Blob, algorithm);
         var descriptor = layer.Descriptor with { Digest = digest };
         using var source = new MemoryStream(layer.Blob, writable: false);
-        _ = await test.Store.Blobs.IngestAsync(digest, layer.Blob.Length, source, test.Lease).ConfigureAwait(false);
+        _ = await test.Store.Blobs.IngestAsync(digest, layer.Blob.Length, source, test.Lease, TestContext.CancellationToken).ConfigureAwait(false);
         var path = Path.Combine(test.Directory, "store", "blobs", digest.ToString().Split(':')[0], digest.Hex);
         var changed = layer.Blob.ToArray();
         changed[4] ^= 1;
         File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
-        await File.WriteAllBytesAsync(path, changed).ConfigureAwait(false);
+        await File.WriteAllBytesAsync(path, changed, TestContext.CancellationToken).ConfigureAwait(false);
 
-        var error = await Assert.ThrowsAsync<StorageException>(async () =>
+        var error = await Assert.ThrowsExactlyAsync<StorageException>(async () =>
             await new OciLayerStore(test.Store).UnpackAsync([descriptor],
-                new OciUnpackOptions { Policy = PortablePolicy, VerifyDiffId = verifyDiffId }, test.Lease).ConfigureAwait(false)).ConfigureAwait(false);
+                new OciUnpackOptions { Policy = PortablePolicy, VerifyDiffId = verifyDiffId }, test.Lease, TestContext.CancellationToken).ConfigureAwait(false)).ConfigureAwait(false);
 
-        Assert.Equal(StorageErrorCodes.DigestMismatch, error.Code);
-        Assert.Empty(await BlobStoreTests.ToListAsync(test.Store.Snapshots.ListAsync()).ConfigureAwait(false));
+        Assert.AreEqual(StorageErrorCodes.DigestMismatch, error.Code);
+        Assert.IsEmpty(await BlobStoreTests.ToListAsync(test.Store.Snapshots.ListAsync(TestContext.CancellationToken)).ConfigureAwait(false));
     }
 
-    [Fact]
-    [Feature("FEAT-21")]
-    [Requirement("FEAT-21-012")]
+    [TestMethod]
+
+    [TestProperty(Metadata.Requirement, "FEAT-21/FEAT-21-012 Compression and diff ID verification")]
     public async Task Unpack_accepts_a_valid_sha512_compressed_blob()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -166,18 +167,18 @@ public sealed class OciLayerStoreTests
         var digest = Digest.Compute(layer.Blob, DigestAlgorithm.Sha512);
         var descriptor = layer.Descriptor with { Digest = digest };
         using var source = new MemoryStream(layer.Blob, writable: false);
-        _ = await test.Store.Blobs.IngestAsync(digest, layer.Blob.Length, source, test.Lease).ConfigureAwait(false);
+        _ = await test.Store.Blobs.IngestAsync(digest, layer.Blob.Length, source, test.Lease, TestContext.CancellationToken).ConfigureAwait(false);
 
         var image = await new OciLayerStore(test.Store).UnpackAsync(
-            [descriptor], new OciUnpackOptions { Policy = PortablePolicy }, test.Lease).ConfigureAwait(false);
+            [descriptor], new OciUnpackOptions { Policy = PortablePolicy }, test.Lease, TestContext.CancellationToken).ConfigureAwait(false);
 
-        Assert.False(Assert.Single(image.Layers).Reused);
-        Assert.Equal("valid", (await FlattenAsync(test, image.SnapshotKey).ConfigureAwait(false))["a"]);
+        Assert.IsFalse(Assert.ContainsSingle(image.Layers).Reused);
+        Assert.AreEqual("valid", (await FlattenAsync(test, image.SnapshotKey).ConfigureAwait(false))["a"]);
     }
 
-    [Fact]
-    [Feature("FEAT-21")]
-    [Requirement("FEAT-21-012")]
+    [TestMethod]
+
+    [TestProperty(Metadata.Requirement, "FEAT-21/FEAT-21-012 Compression and diff ID verification")]
     public async Task Rejects_a_layer_whose_content_does_not_match_its_diff_id()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -186,16 +187,16 @@ public sealed class OciLayerStoreTests
         var forged = layer with { Descriptor = layer.Descriptor with { DiffId = new DiffId(Digest.Compute("other"u8)) } };
         await IngestAsync(test, forged).ConfigureAwait(false);
 
-        var error = await Assert.ThrowsAsync<StorageException>(async () =>
-            await new OciLayerStore(test.Store).UnpackAsync([forged.Descriptor], new OciUnpackOptions { Policy = PortablePolicy }, test.Lease).ConfigureAwait(false)).ConfigureAwait(false);
+        var error = await Assert.ThrowsExactlyAsync<StorageException>(async () =>
+            await new OciLayerStore(test.Store).UnpackAsync([forged.Descriptor], new OciUnpackOptions { Policy = PortablePolicy }, test.Lease, TestContext.CancellationToken).ConfigureAwait(false)).ConfigureAwait(false);
 
-        Assert.Equal(StorageErrorCodes.DigestMismatch, error.Code);
-        Assert.Empty(await BlobStoreTests.ToListAsync(test.Store.Snapshots.ListAsync()).ConfigureAwait(false));
+        Assert.AreEqual(StorageErrorCodes.DigestMismatch, error.Code);
+        Assert.IsEmpty(await BlobStoreTests.ToListAsync(test.Store.Snapshots.ListAsync(TestContext.CancellationToken)).ConfigureAwait(false));
     }
 
-    [Fact]
-    [Feature("FEAT-21")]
-    [Requirement("FEAT-21-010")]
+    [TestMethod]
+
+    [TestProperty(Metadata.Requirement, "FEAT-21/FEAT-21-010 Policy-driven OCI layer unpacking")]
     public async Task A_permissively_unpacked_chain_cannot_bypass_strict_policy()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -203,18 +204,18 @@ public sealed class OciLayerStoreTests
         var layer = await new LayerBuilder().File("unsafe:name", "x").BuildAsync().ConfigureAwait(false);
         await IngestAsync(test, layer).ConfigureAwait(false);
         var layers = new OciLayerStore(test.Store);
-        _ = await layers.UnpackAsync([layer.Descriptor], new OciUnpackOptions { Policy = PortablePolicy }, test.Lease).ConfigureAwait(false);
+        _ = await layers.UnpackAsync([layer.Descriptor], new OciUnpackOptions { Policy = PortablePolicy }, test.Lease, TestContext.CancellationToken).ConfigureAwait(false);
 
-        var error = await Assert.ThrowsAsync<StorageException>(async () =>
-            await layers.UnpackAsync([layer.Descriptor], new OciUnpackOptions { Policy = PortableStrict }, test.Lease).ConfigureAwait(false)).ConfigureAwait(false);
-        Assert.Equal(StorageErrorCodes.LayerRejected, error.Code);
+        var error = await Assert.ThrowsExactlyAsync<StorageException>(async () =>
+            await layers.UnpackAsync([layer.Descriptor], new OciUnpackOptions { Policy = PortableStrict }, test.Lease, TestContext.CancellationToken).ConfigureAwait(false)).ConfigureAwait(false);
+        Assert.AreEqual(StorageErrorCodes.LayerRejected, error.Code);
     }
 
-    [Theory(Requires = StorageTestLane.Mapped)]
-    [Feature("FEAT-21")]
-    [Requirement("FEAT-21-010")]
-    [InlineData(StorageBackendKind.Reflink)]
-    [InlineData(StorageBackendKind.Overlay)]
+    [TestMethod(Requires = StorageTestLane.Mapped)]
+
+    [TestProperty(Metadata.Requirement, "FEAT-21/FEAT-21-010 Policy-driven OCI layer unpacking")]
+    [DataRow(StorageBackendKind.Reflink)]
+    [DataRow(StorageBackendKind.Overlay)]
     public async Task A_squashed_chain_is_not_reused_for_mapped_ownership(StorageBackendKind backend)
     {
         var test = await TestStore.CreateAsync(backend).ConfigureAwait(false);
@@ -223,28 +224,28 @@ public sealed class OciLayerStoreTests
         await IngestAsync(test, layer).ConfigureAwait(false);
         var layers = new OciLayerStore(test.Store);
         var squashed = await layers.UnpackAsync([layer.Descriptor],
-            new OciUnpackOptions { Policy = OciUnpackPolicy.Strict }, test.Lease).ConfigureAwait(false);
+            new OciUnpackOptions { Policy = OciUnpackPolicy.Strict }, test.Lease, TestContext.CancellationToken).ConfigureAwait(false);
         var preserving = OciUnpackPolicy.Strict with
         {
             Ownership = OwnershipMode.Preserve,
             IdShift = new OciIdShift(0, 65536),
         };
 
-        var error = await Assert.ThrowsAsync<StorageException>(async () =>
-            await layers.UnpackAsync([layer.Descriptor], new OciUnpackOptions { Policy = preserving }, test.Lease)
+        var error = await Assert.ThrowsExactlyAsync<StorageException>(async () =>
+            await layers.UnpackAsync([layer.Descriptor], new OciUnpackOptions { Policy = preserving }, test.Lease, TestContext.CancellationToken)
                 .ConfigureAwait(false)).ConfigureAwait(false);
 
-        Assert.Equal(StorageErrorCodes.AlreadyExists, error.Code);
-        var reader = await test.Store.Snapshots.OpenReaderAsync(squashed.SnapshotKey).ConfigureAwait(false);
+        Assert.AreEqual(StorageErrorCodes.AlreadyExists, error.Code);
+        var reader = await test.Store.Snapshots.OpenReaderAsync(squashed.SnapshotKey, TestContext.CancellationToken).ConfigureAwait(false);
         await using var readerScope = reader.ConfigureAwait(false);
-        Assert.Equal("original"u8.ToArray(), reader.ReadFile("owner", 8));
-        Assert.Equal((0U, 0U), (reader.Stat("owner")!.UserId, reader.Stat("owner")!.GroupId));
-        _ = Assert.Single(await BlobStoreTests.ToListAsync(test.Store.Snapshots.ListAsync()).ConfigureAwait(false));
+        Assert.AreSequenceEqual("original"u8.ToArray(), reader.ReadFile("owner", 8));
+        Assert.AreEqual((0U, 0U), (reader.Stat("owner")!.UserId, reader.Stat("owner")!.GroupId));
+        _ = Assert.ContainsSingle(await BlobStoreTests.ToListAsync(test.Store.Snapshots.ListAsync(TestContext.CancellationToken)).ConfigureAwait(false));
     }
 
-    [Fact]
-    [Feature("FEAT-21")]
-    [Requirement("FEAT-21-012")]
+    [TestMethod]
+
+    [TestProperty(Metadata.Requirement, "FEAT-21/FEAT-21-012 Compression and diff ID verification")]
     public async Task A_cached_chain_cannot_hide_a_mismatched_compressed_layer()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -253,17 +254,17 @@ public sealed class OciLayerStoreTests
         var second = await new LayerBuilder().File("a", "other").BuildAsync().ConfigureAwait(false);
         await IngestAsync(test, first, second).ConfigureAwait(false);
         var layers = new OciLayerStore(test.Store);
-        _ = await layers.UnpackAsync([first.Descriptor], new OciUnpackOptions { Policy = PortablePolicy }, test.Lease).ConfigureAwait(false);
+        _ = await layers.UnpackAsync([first.Descriptor], new OciUnpackOptions { Policy = PortablePolicy }, test.Lease, TestContext.CancellationToken).ConfigureAwait(false);
 
         var forged = second.Descriptor with { DiffId = first.Descriptor.DiffId };
-        var error = await Assert.ThrowsAsync<StorageException>(async () =>
-            await layers.UnpackAsync([forged], new OciUnpackOptions { Policy = PortablePolicy }, test.Lease).ConfigureAwait(false)).ConfigureAwait(false);
-        Assert.Equal(StorageErrorCodes.DigestMismatch, error.Code);
+        var error = await Assert.ThrowsExactlyAsync<StorageException>(async () =>
+            await layers.UnpackAsync([forged], new OciUnpackOptions { Policy = PortablePolicy }, test.Lease, TestContext.CancellationToken).ConfigureAwait(false)).ConfigureAwait(false);
+        Assert.AreEqual(StorageErrorCodes.DigestMismatch, error.Code);
     }
 
-    [Fact]
-    [Feature("FEAT-21")]
-    [Requirement("FEAT-21-010")]
+    [TestMethod]
+
+    [TestProperty(Metadata.Requirement, "FEAT-21/FEAT-21-010 Policy-driven OCI layer unpacking")]
     public async Task A_cached_chain_cannot_bypass_a_stricter_entry_limit()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -271,17 +272,17 @@ public sealed class OciLayerStoreTests
         var layer = await new LayerBuilder().File("a", "x").File("b", "y").BuildAsync().ConfigureAwait(false);
         await IngestAsync(test, layer).ConfigureAwait(false);
         var layers = new OciLayerStore(test.Store);
-        _ = await layers.UnpackAsync([layer.Descriptor], new OciUnpackOptions { Policy = PortablePolicy }, test.Lease).ConfigureAwait(false);
+        _ = await layers.UnpackAsync([layer.Descriptor], new OciUnpackOptions { Policy = PortablePolicy }, test.Lease, TestContext.CancellationToken).ConfigureAwait(false);
         var restricted = PortablePolicy with { Limits = OciLayerLimits.Default with { MaximumEntries = 1 } };
 
-        var error = await Assert.ThrowsAsync<StorageException>(async () =>
-            await layers.UnpackAsync([layer.Descriptor], new OciUnpackOptions { Policy = restricted }, test.Lease).ConfigureAwait(false)).ConfigureAwait(false);
-        Assert.Equal(StorageErrorCodes.LimitExceeded, error.Code);
+        var error = await Assert.ThrowsExactlyAsync<StorageException>(async () =>
+            await layers.UnpackAsync([layer.Descriptor], new OciUnpackOptions { Policy = restricted }, test.Lease, TestContext.CancellationToken).ConfigureAwait(false)).ConfigureAwait(false);
+        Assert.AreEqual(StorageErrorCodes.LimitExceeded, error.Code);
     }
 
-    [Fact]
-    [Feature("FEAT-21")]
-    [Requirement("FEAT-21-010")]
+    [TestMethod]
+
+    [TestProperty(Metadata.Requirement, "FEAT-21/FEAT-21-010 Policy-driven OCI layer unpacking")]
     public async Task A_chain_without_provenance_is_not_reused_or_overwritten()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -289,27 +290,27 @@ public sealed class OciLayerStoreTests
         var layer = await new LayerBuilder().File("a", "valid").BuildAsync().ConfigureAwait(false);
         await IngestAsync(test, layer).ConfigureAwait(false);
         var chain = ChainId.Next(null, layer.Descriptor.DiffId!.Value);
-        var active = await test.Store.Snapshots.PrepareAsync(SnapshotKey.Create("legacy"), null, null, test.Lease).ConfigureAwait(false);
+        var active = await test.Store.Snapshots.PrepareAsync(SnapshotKey.Create("legacy"), null, null, test.Lease, TestContext.CancellationToken).ConfigureAwait(false);
         await using (active.ConfigureAwait(false))
         {
             using var writer = active.OpenWriter(SnapshotStoreTests.WriterOptions);
             await SnapshotStoreTests.WriteAsync(writer, "a", "untrusted").ConfigureAwait(false);
             writer.Complete();
-            _ = await active.CommitAsync(chain.SnapshotKey).ConfigureAwait(false);
+            _ = await active.CommitAsync(chain.SnapshotKey, TestContext.CancellationToken).ConfigureAwait(false);
         }
 
-        var error = await Assert.ThrowsAsync<StorageException>(async () =>
+        var error = await Assert.ThrowsExactlyAsync<StorageException>(async () =>
             await new OciLayerStore(test.Store).UnpackAsync([layer.Descriptor],
-                new OciUnpackOptions { Policy = PortablePolicy }, test.Lease).ConfigureAwait(false)).ConfigureAwait(false);
-        Assert.Equal(StorageErrorCodes.AlreadyExists, error.Code);
+                new OciUnpackOptions { Policy = PortablePolicy }, test.Lease, TestContext.CancellationToken).ConfigureAwait(false)).ConfigureAwait(false);
+        Assert.AreEqual(StorageErrorCodes.AlreadyExists, error.Code);
         var tree = await FlattenAsync(test, chain.SnapshotKey).ConfigureAwait(false);
-        Assert.Equal("untrusted", tree["a"]);
-        _ = Assert.Single(await BlobStoreTests.ToListAsync(test.Store.Snapshots.ListAsync()).ConfigureAwait(false));
+        Assert.AreEqual("untrusted", tree["a"]);
+        _ = Assert.ContainsSingle(await BlobStoreTests.ToListAsync(test.Store.Snapshots.ListAsync(TestContext.CancellationToken)).ConfigureAwait(false));
     }
 
-    [Fact]
-    [Feature("FEAT-21")]
-    [Requirement("FEAT-21-012")]
+    [TestMethod]
+
+    [TestProperty(Metadata.Requirement, "FEAT-21/FEAT-21-012 Compression and diff ID verification")]
     public async Task Rejects_corrupted_compressed_content_with_a_stable_code()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -317,17 +318,17 @@ public sealed class OciLayerStoreTests
         // A valid gzip header followed by a final deflate block of the reserved type 3.
         var garbage = new byte[] { 0x1F, 0x8B, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03, 0x07, 0x00, 0x00, 0x00 };
         var descriptor = new OciLayerDescriptor(OciMediaTypes.LayerGzip, Digest.Compute(garbage), garbage.Length);
-        _ = await test.Store.Blobs.IngestAsync(descriptor.Digest, garbage.Length, new MemoryStream(garbage), test.Lease).ConfigureAwait(false);
+        _ = await test.Store.Blobs.IngestAsync(descriptor.Digest, garbage.Length, new MemoryStream(garbage), test.Lease, TestContext.CancellationToken).ConfigureAwait(false);
 
-        var error = await Assert.ThrowsAsync<StorageException>(async () =>
-            await new OciLayerStore(test.Store).UnpackAsync([descriptor], new OciUnpackOptions { Policy = PortablePolicy }, test.Lease).ConfigureAwait(false)).ConfigureAwait(false);
+        var error = await Assert.ThrowsExactlyAsync<StorageException>(async () =>
+            await new OciLayerStore(test.Store).UnpackAsync([descriptor], new OciUnpackOptions { Policy = PortablePolicy }, test.Lease, TestContext.CancellationToken).ConfigureAwait(false)).ConfigureAwait(false);
 
-        Assert.Equal(StorageErrorCodes.DecompressionFailed, error.Code);
+        Assert.AreEqual(StorageErrorCodes.DecompressionFailed, error.Code);
     }
 
-    [Fact]
-    [Feature("FEAT-21")]
-    [Requirement("FEAT-21-010")]
+    [TestMethod]
+
+    [TestProperty(Metadata.Requirement, "FEAT-21/FEAT-21-010 Policy-driven OCI layer unpacking")]
     public async Task Rejects_unsupported_media_types_and_missing_blobs()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -335,31 +336,31 @@ public sealed class OciLayerStoreTests
         var store = new OciLayerStore(test.Store);
         var layer = await new LayerBuilder().File("a", "a").BuildAsync().ConfigureAwait(false);
 
-        var media = await Assert.ThrowsAsync<StorageException>(async () =>
-            await store.UnpackAsync([layer.Descriptor with { MediaType = "application/x-unknown" }], null, test.Lease).ConfigureAwait(false)).ConfigureAwait(false);
-        var missing = await Assert.ThrowsAsync<StorageException>(async () =>
-            await store.UnpackAsync([layer.Descriptor], new OciUnpackOptions { Policy = PortablePolicy }, test.Lease).ConfigureAwait(false)).ConfigureAwait(false);
+        var media = await Assert.ThrowsExactlyAsync<StorageException>(async () =>
+            await store.UnpackAsync([layer.Descriptor with { MediaType = "application/x-unknown" }], null, test.Lease, TestContext.CancellationToken).ConfigureAwait(false)).ConfigureAwait(false);
+        var missing = await Assert.ThrowsExactlyAsync<StorageException>(async () =>
+            await store.UnpackAsync([layer.Descriptor], new OciUnpackOptions { Policy = PortablePolicy }, test.Lease, TestContext.CancellationToken).ConfigureAwait(false)).ConfigureAwait(false);
 
-        Assert.Equal(StorageErrorCodes.LayerRejected, media.Code);
-        Assert.Equal(StorageErrorCodes.NotFound, missing.Code);
+        Assert.AreEqual(StorageErrorCodes.LayerRejected, media.Code);
+        Assert.AreEqual(StorageErrorCodes.NotFound, missing.Code);
     }
 
-    [Fact]
-    [Feature("FEAT-21")]
-    [Requirement("FEAT-21-019")]
+    [TestMethod]
+
+    [TestProperty(Metadata.Requirement, "FEAT-21/FEAT-21-019 Lazy materialization seam")]
     public async Task Lazy_materialization_fails_closed()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
         await using var testScope = test.ConfigureAwait(false);
         var layer = await new LayerBuilder().File("a", "a").BuildAsync().ConfigureAwait(false);
 
-        var error = await Assert.ThrowsAsync<StorageException>(async () =>
-            await new OciLayerStore(test.Store).UnpackAsync([layer.Descriptor], new OciUnpackOptions { Materialization = OciMaterialization.Lazy }, test.Lease).ConfigureAwait(false)).ConfigureAwait(false);
+        var error = await Assert.ThrowsExactlyAsync<StorageException>(async () =>
+            await new OciLayerStore(test.Store).UnpackAsync([layer.Descriptor], new OciUnpackOptions { Materialization = OciMaterialization.Lazy }, test.Lease, TestContext.CancellationToken).ConfigureAwait(false)).ConfigureAwait(false);
 
-        Assert.Equal(StorageErrorCodes.LazyMaterializationUnsupported, error.Code);
+        Assert.AreEqual(StorageErrorCodes.LazyMaterializationUnsupported, error.Code);
     }
 
-    public static TheoryData<string> StrictRejections =>
+    public static IEnumerable<string> StrictRejections =>
     [
         "parent",
         "colon",
@@ -371,10 +372,10 @@ public sealed class OciLayerStoreTests
         "symlink-parent",
     ];
 
-    [Theory]
-    [Feature("FEAT-21")]
-    [Requirement("FEAT-21-011")]
-    [MemberData(nameof(StrictRejections))]
+    [TestMethod]
+
+    [TestProperty(Metadata.Requirement, "FEAT-21/FEAT-21-011 Path containment")]
+    [DynamicData(nameof(StrictRejections))]
     public async Task Strict_policy_rejects_unsafe_entries(string scenario)
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -394,16 +395,16 @@ public sealed class OciLayerStoreTests
         var layer = await builder.BuildAsync().ConfigureAwait(false);
         await IngestAsync(test, layer).ConfigureAwait(false);
 
-        var error = await Assert.ThrowsAsync<StorageException>(async () =>
-            await new OciLayerStore(test.Store).UnpackAsync([layer.Descriptor], new OciUnpackOptions { Policy = PortableStrict }, test.Lease).ConfigureAwait(false)).ConfigureAwait(false);
+        var error = await Assert.ThrowsExactlyAsync<StorageException>(async () =>
+            await new OciLayerStore(test.Store).UnpackAsync([layer.Descriptor], new OciUnpackOptions { Policy = PortableStrict }, test.Lease, TestContext.CancellationToken).ConfigureAwait(false)).ConfigureAwait(false);
 
-        Assert.Equal(StorageErrorCodes.LayerRejected, error.Code);
-        Assert.Empty(await BlobStoreTests.ToListAsync(test.Store.Snapshots.ListAsync()).ConfigureAwait(false));
+        Assert.AreEqual(StorageErrorCodes.LayerRejected, error.Code);
+        Assert.IsEmpty(await BlobStoreTests.ToListAsync(test.Store.Snapshots.ListAsync(TestContext.CancellationToken)).ConfigureAwait(false));
     }
 
-    [Fact]
-    [Feature("FEAT-21")]
-    [Requirement("FEAT-21-011")]
+    [TestMethod]
+
+    [TestProperty(Metadata.Requirement, "FEAT-21/FEAT-21-011 Path containment")]
     public async Task Strict_policy_rewrites_contained_absolute_symlinks_and_masks_modes()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -415,19 +416,19 @@ public sealed class OciLayerStoreTests
             .BuildAsync().ConfigureAwait(false);
         await IngestAsync(test, layer).ConfigureAwait(false);
 
-        var image = await new OciLayerStore(test.Store).UnpackAsync([layer.Descriptor], new OciUnpackOptions { Policy = PortableStrict }, test.Lease).ConfigureAwait(false);
+        var image = await new OciLayerStore(test.Store).UnpackAsync([layer.Descriptor], new OciUnpackOptions { Policy = PortableStrict }, test.Lease, TestContext.CancellationToken).ConfigureAwait(false);
 
-        using var diff = await test.Store.Snapshots.OpenDiffAsync(image.SnapshotKey).ConfigureAwait(false);
-        var changes = diff.EnumerateChanges().ToDictionary(change => change.Path, StringComparer.Ordinal);
-        Assert.Equal("../usr/bin/tool", changes["bin/tool"].LinkTarget);
-        Assert.Equal(0u, changes["usr/bin/tool"].Metadata!.Mode & 0xC00);
-        Assert.Equal(0x1EDu, changes["usr/bin/tool"].Metadata!.Mode & 0xFFF);
-        Assert.Equal(0x180u, changes["secret"].Metadata!.Mode & 0xFFF);
+        using var diff = await test.Store.Snapshots.OpenDiffAsync(image.SnapshotKey, TestContext.CancellationToken).ConfigureAwait(false);
+        var changes = diff.EnumerateChanges(TestContext.CancellationToken).ToDictionary(change => change.Path, StringComparer.Ordinal);
+        Assert.AreEqual("../usr/bin/tool", changes["bin/tool"].LinkTarget);
+        Assert.AreEqual(0u, changes["usr/bin/tool"].Metadata!.Mode & 0xC00);
+        Assert.AreEqual(0x1EDu, changes["usr/bin/tool"].Metadata!.Mode & 0xFFF);
+        Assert.AreEqual(0x180u, changes["secret"].Metadata!.Mode & 0xFFF);
     }
 
-    [Fact]
-    [Feature("FEAT-21")]
-    [Requirement("FEAT-21-010")]
+    [TestMethod]
+
+    [TestProperty(Metadata.Requirement, "FEAT-21/FEAT-21-010 Policy-driven OCI layer unpacking")]
     public async Task Enforces_per_layer_limits()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -436,17 +437,17 @@ public sealed class OciLayerStoreTests
         await IngestAsync(test, layer).ConfigureAwait(false);
         var policy = PortablePolicy with { Limits = OciLayerLimits.Default with { MaximumEntries = 1 } };
 
-        var error = await Assert.ThrowsAsync<StorageException>(async () =>
-            await new OciLayerStore(test.Store).UnpackAsync([layer.Descriptor], new OciUnpackOptions { Policy = policy }, test.Lease).ConfigureAwait(false)).ConfigureAwait(false);
+        var error = await Assert.ThrowsExactlyAsync<StorageException>(async () =>
+            await new OciLayerStore(test.Store).UnpackAsync([layer.Descriptor], new OciUnpackOptions { Policy = policy }, test.Lease, TestContext.CancellationToken).ConfigureAwait(false)).ConfigureAwait(false);
 
-        Assert.Equal(StorageErrorCodes.LimitExceeded, error.Code);
+        Assert.AreEqual(StorageErrorCodes.LimitExceeded, error.Code);
     }
 
-    [Theory]
-    [Feature("FEAT-21")]
-    [Requirement("FEAT-21-013")]
-    [InlineData(StorageBackendKind.Reflink, OciCompression.Gzip)]
-    [InlineData(StorageBackendKind.Overlay, OciCompression.Zstd)]
+    [TestMethod]
+
+    [TestProperty(Metadata.Requirement, "FEAT-21/FEAT-21-013 Commit and diff export")]
+    [DataRow(StorageBackendKind.Reflink, OciCompression.Gzip)]
+    [DataRow(StorageBackendKind.Overlay, OciCompression.Zstd)]
     public async Task Commits_a_container_to_a_reusable_layer_and_blob(StorageBackendKind backend, OciCompression compression)
     {
         var test = await TestStore.CreateAsync(backend).ConfigureAwait(false);
@@ -479,13 +480,13 @@ public sealed class OciLayerStoreTests
             result = await layers.CommitAsync(container, new OciCommitOptions { Compression = compression }, test.Lease).ConfigureAwait(false);
         }
 
-        Assert.False(result.Reused);
-        Assert.Equal(OciMediaTypes.ForCompression(compression), result.Layer.MediaType);
-        Assert.Equal(ChainId.Next(image.ChainId, result.DiffId), result.ChainId);
-        Assert.NotNull(await test.Store.Snapshots.StatAsync(result.ChainId.SnapshotKey).ConfigureAwait(false));
+        Assert.IsFalse(result.Reused);
+        Assert.AreEqual(OciMediaTypes.ForCompression(compression), result.Layer.MediaType);
+        Assert.AreEqual(ChainId.Next(image.ChainId, result.DiffId), result.ChainId);
+        Assert.IsNotNull(await test.Store.Snapshots.StatAsync(result.ChainId.SnapshotKey).ConfigureAwait(false));
 
         var tar = await DecompressAsync(test, result.Layer.Digest, compression).ConfigureAwait(false);
-        Assert.Equal(result.DiffId.Digest, Digest.Compute(tar));
+        Assert.AreEqual(result.DiffId.Digest, Digest.Compute(tar));
         var names = await TarNamesAsync(tar).ConfigureAwait(false);
         Assert.Contains("etc/a", names);
         Assert.Contains("etc/.wh.b", names);
@@ -500,18 +501,18 @@ public sealed class OciLayerStoreTests
         }
 
         var replayed = await new OciLayerStore(fresh.Store).UnpackAsync([base_.Descriptor, result.Layer], new OciUnpackOptions { Policy = PortablePolicy }, fresh.Lease).ConfigureAwait(false);
-        Assert.Equal(result.ChainId, replayed.ChainId);
+        Assert.AreEqual(result.ChainId, replayed.ChainId);
         var tree = await FlattenAsync(fresh, replayed.SnapshotKey).ConfigureAwait(false);
-        Assert.Equal("changed", tree["etc/a"]);
-        Assert.False(tree.ContainsKey("etc/b"));
+        Assert.AreEqual("changed", tree["etc/a"]);
+        Assert.IsFalse(tree.ContainsKey("etc/b"));
     }
 
-    [Theory]
-    [Feature("FEAT-21")]
-    [Requirement("FEAT-21-010")]
-    [InlineData("trusted.secret")]
-    [InlineData("user.overlay.opaque")]
-    [InlineData("security.selinux")]
+    [TestMethod]
+
+    [TestProperty(Metadata.Requirement, "FEAT-21/FEAT-21-010 Policy-driven OCI layer unpacking")]
+    [DataRow("trusted.secret")]
+    [DataRow("user.overlay.opaque")]
+    [DataRow("security.selinux")]
     public async Task Extended_attributes_outside_the_allow_list_are_rejected_by_default(string attribute)
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -519,16 +520,16 @@ public sealed class OciLayerStoreTests
         var layer = await new LayerBuilder().File("f", "x", attributes: [(attribute, "v"u8.ToArray())]).BuildAsync().ConfigureAwait(false);
         await IngestAsync(test, layer).ConfigureAwait(false);
 
-        var error = await Assert.ThrowsAsync<StorageException>(async () =>
-            await new OciLayerStore(test.Store).UnpackAsync([layer.Descriptor], new OciUnpackOptions { Policy = PortablePolicy }, test.Lease).ConfigureAwait(false)).ConfigureAwait(false);
+        var error = await Assert.ThrowsExactlyAsync<StorageException>(async () =>
+            await new OciLayerStore(test.Store).UnpackAsync([layer.Descriptor], new OciUnpackOptions { Policy = PortablePolicy }, test.Lease, TestContext.CancellationToken).ConfigureAwait(false)).ConfigureAwait(false);
 
-        Assert.Equal(StorageErrorCodes.LayerRejected, error.Code);
-        Assert.Empty(await BlobStoreTests.ToListAsync(test.Store.Snapshots.ListAsync()).ConfigureAwait(false));
+        Assert.AreEqual(StorageErrorCodes.LayerRejected, error.Code);
+        Assert.IsEmpty(await BlobStoreTests.ToListAsync(test.Store.Snapshots.ListAsync(TestContext.CancellationToken)).ConfigureAwait(false));
     }
 
-    [Fact]
-    [Feature("FEAT-21")]
-    [Requirement("FEAT-21-010")]
+    [TestMethod]
+
+    [TestProperty(Metadata.Requirement, "FEAT-21/FEAT-21-010 Policy-driven OCI layer unpacking")]
     public async Task Disallowed_extended_attributes_can_be_dropped_and_exact_allow_list_entries_are_not_prefixes()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
@@ -539,16 +540,16 @@ public sealed class OciLayerStoreTests
         await IngestAsync(test, layer).ConfigureAwait(false);
         var policy = PortablePolicy with { AllowedExtendedAttributes = ["user.exact", "user.overlay."], DropDisallowedExtendedAttributes = true };
 
-        var image = await new OciLayerStore(test.Store).UnpackAsync([layer.Descriptor], new OciUnpackOptions { Policy = policy }, test.Lease).ConfigureAwait(false);
+        var image = await new OciLayerStore(test.Store).UnpackAsync([layer.Descriptor], new OciUnpackOptions { Policy = policy }, test.Lease, TestContext.CancellationToken).ConfigureAwait(false);
 
         var attributes = await AttributesAsync(test, image.SnapshotKey, "f").ConfigureAwait(false);
-        Assert.Equal(["user.exact"], attributes.Keys);
-        Assert.Equal("1"u8.ToArray(), attributes["user.exact"]);
+        Assert.AreSequenceEqual(["user.exact"], attributes.Keys);
+        Assert.AreSequenceEqual("1"u8.ToArray(), attributes["user.exact"]);
     }
 
-    [Fact]
-    [Feature("FEAT-21")]
-    [Requirement("FEAT-21-010")]
+    [TestMethod]
+
+    [TestProperty(Metadata.Requirement, "FEAT-21/FEAT-21-010 Policy-driven OCI layer unpacking")]
     public async Task Full_fidelity_keeps_what_the_strict_profile_strips()
     {
         var layer = await new LayerBuilder()
@@ -559,36 +560,36 @@ public sealed class OciLayerStoreTests
         var full = await UnpackChangesAsync(layer, PortablePolicy).ConfigureAwait(false);
         var strict = await UnpackChangesAsync(layer, PortableStrict).ConfigureAwait(false);
 
-        Assert.Equal(0xDEDu, full["usr/target"].Metadata!.Mode & 0xFFF);
-        Assert.Equal("layer"u8.ToArray(), full["usr/target"].Metadata!.ExtendedAttributes.Single(pair => pair.Key == "user.origin").Value);
-        Assert.Equal("/usr/target", full["link"].LinkTarget);
-        Assert.Equal(0x1EDu, strict["usr/target"].Metadata!.Mode & 0xFFF);
-        Assert.DoesNotContain(strict["usr/target"].Metadata!.ExtendedAttributes, pair => pair.Key == "user.origin");
-        Assert.Equal("usr/target", strict["link"].LinkTarget);
+        Assert.AreEqual(0xDEDu, full["usr/target"].Metadata!.Mode & 0xFFF);
+        Assert.AreSequenceEqual("layer"u8.ToArray(), full["usr/target"].Metadata!.ExtendedAttributes.Single(pair => pair.Key == "user.origin").Value);
+        Assert.AreEqual("/usr/target", full["link"].LinkTarget);
+        Assert.AreEqual(0x1EDu, strict["usr/target"].Metadata!.Mode & 0xFFF);
+        Assert.DoesNotContain(pair => pair.Key == "user.origin", strict["usr/target"].Metadata!.ExtendedAttributes);
+        Assert.AreEqual("usr/target", strict["link"].LinkTarget);
     }
 
-    [Fact]
-    [Feature("FEAT-21")]
-    [Requirement("FEAT-21-010")]
+    [TestMethod]
+
+    [TestProperty(Metadata.Requirement, "FEAT-21/FEAT-21-010 Policy-driven OCI layer unpacking")]
     public void Id_shifts_map_into_the_host_range_and_reject_ids_outside_it()
     {
         var shift = new OciIdShift(100_000, 65_536);
 
-        Assert.Equal(100_000u, shift.Map(0, "root"));
-        Assert.Equal(165_535u, shift.Map(65_535, "last"));
-        Assert.Equal(StorageErrorCodes.LayerRejected, Assert.Throws<StorageException>(() => shift.Map(65_536, "outside")).Code);
-        Assert.Equal(StorageErrorCodes.LayerRejected, Assert.Throws<StorageException>(() => new OciIdShift(uint.MaxValue, 2).Map(1, "overflow")).Code);
-        _ = Assert.Throws<ArgumentException>(() => (OciUnpackPolicy.FullOci with { IdShift = shift, Ownership = OwnershipMode.Squash }).Validate());
-        _ = Assert.Throws<ArgumentException>(() => (OciUnpackPolicy.FullOci with { Symlinks = OciSymlinkPolicy.Contain }).Validate());
+        Assert.AreEqual(100_000u, shift.Map(0, "root"));
+        Assert.AreEqual(165_535u, shift.Map(65_535, "last"));
+        Assert.AreEqual(StorageErrorCodes.LayerRejected, Assert.ThrowsExactly<StorageException>(() => shift.Map(65_536, "outside")).Code);
+        Assert.AreEqual(StorageErrorCodes.LayerRejected, Assert.ThrowsExactly<StorageException>(() => new OciIdShift(uint.MaxValue, 2).Map(1, "overflow")).Code);
+        _ = Assert.ThrowsExactly<ArgumentException>(() => (OciUnpackPolicy.FullOci with { IdShift = shift, Ownership = OwnershipMode.Squash }).Validate());
+        _ = Assert.ThrowsExactly<ArgumentException>(() => (OciUnpackPolicy.FullOci with { Symlinks = OciSymlinkPolicy.Contain }).Validate());
         OciUnpackPolicy.FullOci.Validate();
         OciUnpackPolicy.Strict.Validate();
     }
 
-    [Theory]
-    [Feature("FEAT-21")]
-    [Requirement("FEAT-21-013")]
-    [InlineData(StorageBackendKind.Reflink)]
-    [InlineData(StorageBackendKind.Overlay)]
+    [TestMethod]
+
+    [TestProperty(Metadata.Requirement, "FEAT-21/FEAT-21-013 Commit and diff export")]
+    [DataRow(StorageBackendKind.Reflink)]
+    [DataRow(StorageBackendKind.Overlay)]
     public async Task Exports_a_snapshot_diff_as_a_deterministic_layer(StorageBackendKind backend)
     {
         var test = await TestStore.CreateAsync(backend).ConfigureAwait(false);
@@ -623,28 +624,28 @@ public sealed class OciLayerStoreTests
         var descriptor = await layers.ExportDiffAsync(key, first, options).ConfigureAwait(false);
         var again = await layers.ExportDiffAsync(key, second, options).ConfigureAwait(false);
 
-        Assert.Equal(first.ToArray(), second.ToArray());
-        Assert.Equal(descriptor, again);
-        Assert.Equal(OciMediaTypes.ForCompression(OciCompression.Uncompressed), descriptor.MediaType);
-        Assert.Equal(Digest.Compute(first.ToArray()), descriptor.Digest);
-        Assert.Equal(descriptor.Digest, descriptor.DiffId!.Value.Digest);
-        Assert.Equal(first.Length, descriptor.Size);
+        Assert.AreSequenceEqual(first.ToArray(), second.ToArray());
+        Assert.AreEqual(descriptor, again);
+        Assert.AreEqual(OciMediaTypes.ForCompression(OciCompression.Uncompressed), descriptor.MediaType);
+        Assert.AreEqual(Digest.Compute(first.ToArray()), descriptor.Digest);
+        Assert.AreEqual(descriptor.Digest, descriptor.DiffId!.Value.Digest);
+        Assert.AreEqual(first.Length, descriptor.Size);
         var names = await TarNamesAsync(first.ToArray()).ConfigureAwait(false);
         Assert.Contains("etc/a", names);
         Assert.Contains("etc/.wh.b", names);
         Assert.DoesNotContain("etc/b", names);
     }
 
-    [Fact]
-    [Feature("FEAT-21")]
-    [Requirement("FEAT-21-013")]
+    [TestMethod]
+
+    [TestProperty(Metadata.Requirement, "FEAT-21/FEAT-21-013 Commit and diff export")]
     public async Task Reserved_keys_are_rejected_for_containers()
     {
         var test = await TestStore.CreateAsync().ConfigureAwait(false);
         await using var testScope = test.ConfigureAwait(false);
 
-        _ = await Assert.ThrowsAnyAsync<ArgumentException>(async () =>
-            await new OciLayerStore(test.Store).CreateContainerAsync(SnapshotKey.Create("oci/mine"), null, null, test.Lease).ConfigureAwait(false)).ConfigureAwait(false);
+        _ = await Assert.ThrowsAsync<ArgumentException>(async () =>
+            await new OciLayerStore(test.Store).CreateContainerAsync(SnapshotKey.Create("oci/mine"), null, null, test.Lease, TestContext.CancellationToken).ConfigureAwait(false)).ConfigureAwait(false);
     }
 
     internal static async Task IngestAsync(TestStore test, params LayerBuilder.Layer[] layers)
@@ -737,4 +738,6 @@ public sealed class OciLayerStoreTests
 
         return names;
     }
+
+    public TestContext TestContext { get; set; } = null!;
 }

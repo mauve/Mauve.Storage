@@ -819,8 +819,8 @@ enforcement and usage reporting, a mounted maximum-depth overlay chain, and
 full-fidelity mounts. The rootless lane runs with
 `MAUVE_STORAGE_ROOTLESS_TESTS=1` on a host that permits unprivileged user
 namespaces. Gated tests declare their lane with
-`[Fact(Requires = StorageTestLane.X)]`; when a lane's requirement is
-not met, xUnit reports the test as **skipped**, so a skipped lane is never
+`[TestMethod(Requires = StorageTestLane.X)]`; when a lane's requirement is
+not met, MSTest reports the test as **skipped**, so a skipped lane is never
 counted as a pass. `PerformanceTests` record unpack, clone, and commit
 evidence (FEAT-21-020); they require
 `StorageTestLane.OptimizedBuild` and are skipped in non-optimized (Debug)

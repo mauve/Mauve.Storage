@@ -9,11 +9,8 @@
     <PackageVersion Include="Mauve.Governance.Logging.Analyzers" Version="0.22.0" />
     <PackageVersion Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="5.6.0" />
     <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.0" />
-    <PackageVersion Include="coverlet.collector" Version="6.0.4" />
-    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
-    <PackageVersion Include="xunit" Version="2.9.3" />
-    <PackageVersion Include="Mauve.Governance.Testing.XunitV2" Version="0.22.0" />
-    <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.4" />
+    <PackageVersion Include="Mauve.Governance.Testing.Analyzers" Version="0.22.0" />
+    <PackageVersion Include="Mauve.Governance.Testing.MSTest" Version="0.22.0" />
     <PackageVersion Include="Mauve.Cli" Version="1.2.0" />
     <PackageVersion Include="Mauve.Cli.Generators" Version="1.2.0" />
   </ItemGroup>

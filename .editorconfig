@@ -213,3 +213,22 @@ dotnet_naming_style.underscore_camelcase.capitalization = camel_case
 
 [tests/**/*.cs]
 dotnet_naming_rule.methods_should_be_pascalcase.severity = none
+# MSTest discovers public fixtures even though MTP emits a test executable.
+dotnet_diagnostic.CA1515.severity = none
+dotnet_diagnostic.CA1812.severity = none
+dotnet_diagnostic.CS1591.severity = none
+
+# MSTEST0037: Use proper 'Assert' methods
+dotnet_diagnostic.MSTEST0037.severity = error
+# MSTEST0044: Prefer TestMethod over DataTestMethod
+dotnet_diagnostic.MSTEST0044.severity = error
+# MSTEST0045: Use cooperative cancellation for timeout
+dotnet_diagnostic.MSTEST0045.severity = error
+# MSTEST0049: Flow TestContext.CancellationToken to async operations
+dotnet_diagnostic.MSTEST0049.severity = error
+# MSTEST0058: Avoid asserts in catch blocks
+dotnet_diagnostic.MSTEST0058.severity = error
+# MSTEST0068: Use 'Assert' instead of 'CollectionAssert'
+dotnet_diagnostic.MSTEST0068.severity = error
+# MSTEST0086: Use 'Assert.AreSequenceEqual' for sequence comparison
+dotnet_diagnostic.MSTEST0086.severity = error

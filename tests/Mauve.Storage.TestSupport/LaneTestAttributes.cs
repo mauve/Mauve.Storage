@@ -1,32 +1,32 @@
+using System.Runtime.CompilerServices;
+
 namespace Mauve.Storage.TestSupport;
 
 /// <summary>
-/// A fact that is reported as skipped, with the reason, when an environment lane it needs is unavailable.
-/// The simple name matches xUnit so Mauve.Governance source traceability indexes it.
+/// A test that is reported as skipped, with the reason, when an environment lane it needs is unavailable.
+/// The simple name matches MSTest so Mauve.Governance source traceability indexes it.
 /// </summary>
 [AttributeUsage(AttributeTargets.Method)]
-internal sealed class FactAttribute : Xunit.FactAttribute
+internal sealed class TestMethodAttribute([CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = -1)
+    : Microsoft.VisualStudio.TestTools.UnitTesting.TestMethodAttribute(callerFilePath, callerLineNumber)
 {
+    /// <summary>The source file that declares the attribute.</summary>
+    public string CallerFilePath { get; } = callerFilePath;
+
+    /// <summary>The line that declares the attribute.</summary>
+    public int CallerLineNumber { get; } = callerLineNumber;
+
     /// <summary>Environment lanes the test needs.</summary>
     public StorageTestLane Requires { get; set; }
 
-    public override string? Skip
+    public override async Task<TestResult[]> ExecuteAsync(ITestMethod testMethod)
     {
-        get => base.Skip ?? StorageTestEnvironment.SkipReason(Requires);
-        set => base.Skip = value;
-    }
-}
+        var reason = StorageTestEnvironment.SkipReason(Requires);
+        if (reason is not null)
+        {
+            return [new TestResult { Outcome = UnitTestOutcome.Ignored, LogOutput = reason }];
+        }
 
-/// <summary>A theory that is reported as skipped, with the reason, when a needed environment lane is unavailable.</summary>
-[AttributeUsage(AttributeTargets.Method)]
-internal sealed class TheoryAttribute : Xunit.TheoryAttribute
-{
-    /// <summary>Environment lanes the test needs.</summary>
-    public StorageTestLane Requires { get; set; }
-
-    public override string? Skip
-    {
-        get => base.Skip ?? StorageTestEnvironment.SkipReason(Requires);
-        set => base.Skip = value;
+        return await base.ExecuteAsync(testMethod).ConfigureAwait(false);
     }
 }
