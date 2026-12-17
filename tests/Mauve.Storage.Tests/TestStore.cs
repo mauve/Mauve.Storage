@@ -46,17 +46,25 @@ internal sealed class TestStore : IAsyncDisposable
         Identity = CurrentIdentity,
     };
 
-    public static ValueTask<TestStore> CreateAsync(StorageBackendKind backend = StorageBackendKind.Reflink, Func<StorageStoreOptions, StorageStoreOptions>? configure = null) =>
-        CreateAsync(CreateDirectory(), backend, configure, ownsDirectory: true);
+    public static ValueTask<TestStore> CreateAsync(StorageBackendKind backend = StorageBackendKind.Reflink, Func<StorageStoreOptions, StorageStoreOptions>? configure = null)
+    {
+        // Skip before creating the owned directory: nothing would dispose it once the test is skipped.
+        SkipWhenUnavailable(backend);
+        return CreateAsync(CreateDirectory(), backend, configure, ownsDirectory: true);
+    }
 
-    /// <summary>Opens a store in <paramref name="directory"/>; the directory is removed on dispose only when <paramref name="ownsDirectory"/> is set.</summary>
-    public static async ValueTask<TestStore> CreateAsync(string directory, StorageBackendKind backend, Func<StorageStoreOptions, StorageStoreOptions>? configure = null, bool ownsDirectory = false)
+    private static void SkipWhenUnavailable(StorageBackendKind backend)
     {
         if (backend == StorageBackendKind.Overlay && !StorageTestEnvironment.OverlayAvailable)
         {
             Assert.Inconclusive("Overlay backend unavailable: the host kernel does not list overlay in /proc/filesystems.");
         }
+    }
 
+    /// <summary>Opens a store in <paramref name="directory"/>; the directory is removed on dispose only when <paramref name="ownsDirectory"/> is set.</summary>
+    public static async ValueTask<TestStore> CreateAsync(string directory, StorageBackendKind backend, Func<StorageStoreOptions, StorageStoreOptions>? configure = null, bool ownsDirectory = false)
+    {
+        SkipWhenUnavailable(backend);
         var options = Options(Path.Combine(directory, "store"), backend);
         var store = await StorageStore.OpenAsync(configure is null ? options : configure(options)).ConfigureAwait(false);
         try
