@@ -2,7 +2,7 @@
 
 ## Status
 
-No version has been published. `0.1.0` is prepared in `CHANGELOG.md`. All five
+`0.2.0` is prepared in `CHANGELOG.md`. All five
 packages depend on a published `Mauve.Sandbox` package (`Directory.Packages.props`),
 so release [Mauve.Sandbox](https://github.com/mauve/Mauve.Sandbox) first.
 Packaging libzstd for consumer Native AOT publishes is **PLANNED**.
@@ -28,8 +28,8 @@ The workflows do not provision these.
 3. Confirm the version is unused on nuget.org, then push an annotated tag:
 
    ```sh
-   git tag -a v0.1.0 -m "Release v0.1.0"
-   git push origin v0.1.0
+   git tag -a v0.2.0 -m "Release v0.2.0"
+   git push origin v0.2.0
    ```
 
 The release workflow requires a matching dated changelog section and an

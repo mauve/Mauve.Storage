@@ -6,6 +6,18 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-17
+
+### Changed
+
+- Ported tests to MTP/MSTest; releases are published as GitHub releases and
+  documentation builds are dispatched on release.
+
+### Fixed
+
+- Overlay-dependent tests are skipped when the host kernel lacks overlayfs or
+  `/proc/filesystems` is unreadable, before any owned directories are created.
+
 ## [0.1.0] - 2026-12-17
 
 ### Added
