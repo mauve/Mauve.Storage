@@ -50,8 +50,7 @@ internal static class StorageTestEnvironment
     // This assembly is built with the same configuration as the measured storage assemblies.
     private static readonly Lazy<bool> OptimizedBuild = new(
         () => typeof(StorageTestEnvironment).Assembly.GetCustomAttribute<DebuggableAttribute>() is not { IsJITOptimizerDisabled: true });
-    private static readonly Lazy<bool> OverlaySupported = new(
-        () => File.ReadLines("/proc/filesystems").Any(line => line.Split('\t', StringSplitOptions.RemoveEmptyEntries) is [.., "overlay"]));
+    private static readonly Lazy<bool> OverlaySupported = new(ReadOverlaySupported);
     private static readonly Lazy<bool> InitialRootIdentity = new(
         () => IsRoot && HasInitialUserNamespaceMapping(File.ReadAllText("/proc/self/uid_map")));
 
@@ -105,6 +104,18 @@ internal static class StorageTestEnvironment
         }
 
         return null;
+    }
+
+    private static bool ReadOverlaySupported()
+    {
+        try
+        {
+            return File.ReadLines("/proc/filesystems").Any(line => line.Split('\t', StringSplitOptions.RemoveEmptyEntries) is [.., "overlay"]);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     private static bool LaneRequested(string variable) =>
