@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Class SnapshotReadEntry | Mauve.Storage </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Class SnapshotReadEntry | Mauve.Storage ">
+      
+      <meta name="description" content="Metadata of an entry in a committed snapshot.">
+      <link rel="icon" href="../favicon.ico">
+      <link rel="stylesheet" href="../public/docfx.min.css">
+      <link rel="stylesheet" href="../public/main.css">
+      <meta name="docfx:navrel" content="../toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="../">
+      
+      
+      
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  <link rel="canonical" href="https://mauve.github.io/Mauve.Storage/main/api/Mauve.Storage.SnapshotReadEntry.html">
+</head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="ManagedReference">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../index.html">
+            <img id="logo" class="svg" src="../logo.svg" alt="Mauve.Storage">
+            Mauve.Storage
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="Mauve.Storage.SnapshotReadEntry">
+
+
+
+  <h1 id="Mauve_Storage_SnapshotReadEntry" data-uid="Mauve.Storage.SnapshotReadEntry" class="text-break">
+    <span dir="auto">Class SnapshotReadEntry</span>
+  
+  </h1>
+
+  <div class="facts text-secondary">
+    <dl><dt>Namespace</dt><dd><span class="xref">Mauve</span>.<a class="xref" href="Mauve.Storage.html">Storage</a></dd></dl>
+  <dl><dt>Assembly</dt><dd>Mauve.Storage.dll</dd></dl>
+  </div>
+
+  <div class="markdown summary"><p>Metadata of an entry in a committed snapshot.</p>
+</div>
+  <div class="markdown conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public sealed record SnapshotReadEntry : IEquatable&lt;SnapshotReadEntry&gt;</code></pre>
+  </div>
+
+
+
+
+  <dl class="typelist inheritance">
+    <dt>Inheritance</dt>
+    <dd>
+      <div><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object">object</a></div>
+      <div><span class="xref">SnapshotReadEntry</span></div>
+    </dd>
+  </dl>
+
+  <dl class="typelist implements">
+    <dt>Implements</dt>
+    <dd>
+      <div><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.iequatable-1">IEquatable</a>&lt;<a class="xref" href="Mauve.Storage.SnapshotReadEntry.html">SnapshotReadEntry</a>&gt;</div>
+    </dd>
+  </dl>
+
+
+  <dl class="typelist inheritedMembers">
+    <dt>Inherited Members</dt>
+    <dd>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.gettype">object.GetType()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.equals#system-object-equals(system-object-system-object)">object.Equals(object, object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.referenceequals">object.ReferenceEquals(object, object)</a>
+    </div>
+  </dd></dl>
+
+
+
+
+
+
+  <h2 class="section" id="constructors">Constructors
+</h2>
+
+
+  <a id="Mauve_Storage_SnapshotReadEntry__ctor_" data-uid="Mauve.Storage.SnapshotReadEntry.#ctor*" data-overload></a>
+
+  <h3 id="Mauve_Storage_SnapshotReadEntry__ctor_Mauve_Storage_SnapshotEntryType_System_Int64_System_UInt32_System_UInt32_System_UInt32_System_String_" data-uid="Mauve.Storage.SnapshotReadEntry.#ctor(Mauve.Storage.SnapshotEntryType,System.Int64,System.UInt32,System.UInt32,System.UInt32,System.String)">
+    <span dir="auto">SnapshotReadEntry(SnapshotEntryType, long, uint, uint, uint, string?)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Metadata of an entry in a committed snapshot.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public SnapshotReadEntry(SnapshotEntryType Type, long Size, uint Mode, uint UserId, uint GroupId, string? LinkTarget)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>Type</code> <a class="xref" href="Mauve.Storage.SnapshotEntryType.html">SnapshotEntryType</a></dt>
+    <dd></dd>
+    <dt><code>Size</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int64">long</a></dt>
+    <dd></dd>
+    <dt><code>Mode</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.uint32">uint</a></dt>
+    <dd></dd>
+    <dt><code>UserId</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.uint32">uint</a></dt>
+    <dd></dd>
+    <dt><code>GroupId</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.uint32">uint</a></dt>
+    <dd></dd>
+    <dt><code>LinkTarget</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+
+  <h2 class="section" id="properties">Properties
+</h2>
+
+
+  <a id="Mauve_Storage_SnapshotReadEntry_GroupId_" data-uid="Mauve.Storage.SnapshotReadEntry.GroupId*" data-overload></a>
+
+  <h3 id="Mauve_Storage_SnapshotReadEntry_GroupId" data-uid="Mauve.Storage.SnapshotReadEntry.GroupId">
+    <span dir="auto">GroupId</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public uint GroupId { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.uint32">uint</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Mauve_Storage_SnapshotReadEntry_LinkTarget_" data-uid="Mauve.Storage.SnapshotReadEntry.LinkTarget*" data-overload></a>
+
+  <h3 id="Mauve_Storage_SnapshotReadEntry_LinkTarget" data-uid="Mauve.Storage.SnapshotReadEntry.LinkTarget">
+    <span dir="auto">LinkTarget</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public string? LinkTarget { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Mauve_Storage_SnapshotReadEntry_Mode_" data-uid="Mauve.Storage.SnapshotReadEntry.Mode*" data-overload></a>
+
+  <h3 id="Mauve_Storage_SnapshotReadEntry_Mode" data-uid="Mauve.Storage.SnapshotReadEntry.Mode">
+    <span dir="auto">Mode</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public uint Mode { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.uint32">uint</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Mauve_Storage_SnapshotReadEntry_ModifiedTime_" data-uid="Mauve.Storage.SnapshotReadEntry.ModifiedTime*" data-overload></a>
+
+  <h3 id="Mauve_Storage_SnapshotReadEntry_ModifiedTime" data-uid="Mauve.Storage.SnapshotReadEntry.ModifiedTime">
+    <span dir="auto">ModifiedTime</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>The entry's last-modified time.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public DateTimeOffset ModifiedTime { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.datetimeoffset">DateTimeOffset</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Mauve_Storage_SnapshotReadEntry_Size_" data-uid="Mauve.Storage.SnapshotReadEntry.Size*" data-overload></a>
+
+  <h3 id="Mauve_Storage_SnapshotReadEntry_Size" data-uid="Mauve.Storage.SnapshotReadEntry.Size">
+    <span dir="auto">Size</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public long Size { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int64">long</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Mauve_Storage_SnapshotReadEntry_Type_" data-uid="Mauve.Storage.SnapshotReadEntry.Type*" data-overload></a>
+
+  <h3 id="Mauve_Storage_SnapshotReadEntry_Type" data-uid="Mauve.Storage.SnapshotReadEntry.Type">
+    <span dir="auto">Type</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public SnapshotEntryType Type { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Storage.SnapshotEntryType.html">SnapshotEntryType</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Mauve_Storage_SnapshotReadEntry_UserId_" data-uid="Mauve.Storage.SnapshotReadEntry.UserId*" data-overload></a>
+
+  <h3 id="Mauve_Storage_SnapshotReadEntry_UserId" data-uid="Mauve.Storage.SnapshotReadEntry.UserId">
+    <span dir="auto">UserId</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public uint UserId { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.uint32">uint</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <h2 class="section" id="methods">Methods
+</h2>
+
+
+  <a id="Mauve_Storage_SnapshotReadEntry_Deconstruct_" data-uid="Mauve.Storage.SnapshotReadEntry.Deconstruct*" data-overload></a>
+
+  <h3 id="Mauve_Storage_SnapshotReadEntry_Deconstruct_Mauve_Storage_SnapshotEntryType__System_Int64__System_UInt32__System_UInt32__System_UInt32__System_String__" data-uid="Mauve.Storage.SnapshotReadEntry.Deconstruct(Mauve.Storage.SnapshotEntryType@,System.Int64@,System.UInt32@,System.UInt32@,System.UInt32@,System.String@)">
+    <span dir="auto">Deconstruct(out SnapshotEntryType, out long, out uint, out uint, out uint, out string?)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public void Deconstruct(out SnapshotEntryType Type, out long Size, out uint Mode, out uint UserId, out uint GroupId, out string? LinkTarget)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>Type</code> <a class="xref" href="Mauve.Storage.SnapshotEntryType.html">SnapshotEntryType</a></dt>
+    <dd></dd>
+    <dt><code>Size</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int64">long</a></dt>
+    <dd></dd>
+    <dt><code>Mode</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.uint32">uint</a></dt>
+    <dd></dd>
+    <dt><code>UserId</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.uint32">uint</a></dt>
+    <dd></dd>
+    <dt><code>GroupId</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.uint32">uint</a></dt>
+    <dd></dd>
+    <dt><code>LinkTarget</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Storage_SnapshotReadEntry_Equals_" data-uid="Mauve.Storage.SnapshotReadEntry.Equals*" data-overload></a>
+
+  <h3 id="Mauve_Storage_SnapshotReadEntry_Equals_Mauve_Storage_SnapshotReadEntry_" data-uid="Mauve.Storage.SnapshotReadEntry.Equals(Mauve.Storage.SnapshotReadEntry)">
+    <span dir="auto">Equals(SnapshotReadEntry?)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public bool Equals(SnapshotReadEntry? other)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>other</code> <a class="xref" href="Mauve.Storage.SnapshotReadEntry.html">SnapshotReadEntry</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Storage_SnapshotReadEntry_Equals_" data-uid="Mauve.Storage.SnapshotReadEntry.Equals*" data-overload></a>
+
+  <h3 id="Mauve_Storage_SnapshotReadEntry_Equals_System_Object_" data-uid="Mauve.Storage.SnapshotReadEntry.Equals(System.Object)">
+    <span dir="auto">Equals(object?)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public override bool Equals(object? obj)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>obj</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object">object</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Storage_SnapshotReadEntry_GetHashCode_" data-uid="Mauve.Storage.SnapshotReadEntry.GetHashCode*" data-overload></a>
+
+  <h3 id="Mauve_Storage_SnapshotReadEntry_GetHashCode" data-uid="Mauve.Storage.SnapshotReadEntry.GetHashCode">
+    <span dir="auto">GetHashCode()</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public override int GetHashCode()</code></pre>
+  </div>
+
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Storage_SnapshotReadEntry_ToString_" data-uid="Mauve.Storage.SnapshotReadEntry.ToString*" data-overload></a>
+
+  <h3 id="Mauve_Storage_SnapshotReadEntry_ToString" data-uid="Mauve.Storage.SnapshotReadEntry.ToString">
+    <span dir="auto">ToString()</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public override string ToString()</code></pre>
+  </div>
+
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <h2 class="section" id="operators">Operators
+</h2>
+
+
+  <a id="Mauve_Storage_SnapshotReadEntry_op_Equality_" data-uid="Mauve.Storage.SnapshotReadEntry.op_Equality*" data-overload></a>
+
+  <h3 id="Mauve_Storage_SnapshotReadEntry_op_Equality_Mauve_Storage_SnapshotReadEntry_Mauve_Storage_SnapshotReadEntry_" data-uid="Mauve.Storage.SnapshotReadEntry.op_Equality(Mauve.Storage.SnapshotReadEntry,Mauve.Storage.SnapshotReadEntry)">
+    <span dir="auto">operator ==(SnapshotReadEntry?, SnapshotReadEntry?)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static bool operator ==(SnapshotReadEntry? left, SnapshotReadEntry? right)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>left</code> <a class="xref" href="Mauve.Storage.SnapshotReadEntry.html">SnapshotReadEntry</a></dt>
+    <dd></dd>
+    <dt><code>right</code> <a class="xref" href="Mauve.Storage.SnapshotReadEntry.html">SnapshotReadEntry</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Storage_SnapshotReadEntry_op_Inequality_" data-uid="Mauve.Storage.SnapshotReadEntry.op_Inequality*" data-overload></a>
+
+  <h3 id="Mauve_Storage_SnapshotReadEntry_op_Inequality_Mauve_Storage_SnapshotReadEntry_Mauve_Storage_SnapshotReadEntry_" data-uid="Mauve.Storage.SnapshotReadEntry.op_Inequality(Mauve.Storage.SnapshotReadEntry,Mauve.Storage.SnapshotReadEntry)">
+    <span dir="auto">operator !=(SnapshotReadEntry?, SnapshotReadEntry?)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static bool operator !=(SnapshotReadEntry? left, SnapshotReadEntry? right)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>left</code> <a class="xref" href="Mauve.Storage.SnapshotReadEntry.html">SnapshotReadEntry</a></dt>
+    <dd></dd>
+    <dt><code>right</code> <a class="xref" href="Mauve.Storage.SnapshotReadEntry.html">SnapshotReadEntry</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+
+</article>
+
+
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          Mauve.Storage documentation
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

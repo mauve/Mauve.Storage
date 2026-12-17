@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Mauve.Storage features | Mauve.Storage </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Mauve.Storage features | Mauve.Storage ">
+      
+      
+      <link rel="icon" href="favicon.ico">
+      <link rel="stylesheet" href="public/docfx.min.css">
+      <link rel="stylesheet" href="public/main.css">
+      <meta name="docfx:navrel" content="toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="">
+      
+      
+      
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  <link rel="canonical" href="https://mauve.github.io/Mauve.Storage/main/FEATURES.html">
+</head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="index.html">
+            <img id="logo" class="svg" src="logo.svg" alt="Mauve.Storage">
+            Mauve.Storage
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+
+      <div class="content">
+        <div class="actionbar">
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="">
+<h1 id="mauvestorage-features">Mauve.Storage features</h1>
+
+<p>This guide is the feature overview for Mauve.Storage. Each section names the
+owning requirement in <a href="https://github.com/mauve/Mauve.Storage/blob/c01bfb11abcd62f7bded27ed5b79dec101b77262/docs/Requirements/FEAT-21-Mauve-Storage.md">FEAT-21</a> and
+its evidence status. <strong>IMPLEMENTED</strong> items are covered by portable tests;
+<strong>PROTECTED/ENVIRONMENT-GATED</strong> items are evidence only where the named lane
+ran (overlayfs, btrfs, XFS, rootless or privileged); <strong>PLANNED</strong> items do not
+exist yet. Per-requirement evidence is in
+<a href="https://github.com/mauve/Mauve.Storage/blob/c01bfb11abcd62f7bded27ed5b79dec101b77262/docs/validation-gaps.md">docs/validation-gaps.md</a>. Installation is described
+in the <a href="index.html#packages">README</a>; diagnostics are in
+<a href="docs/ERROR_CODES.html">ERROR_CODES.md</a>.</p>
+<h2 id="store-verified-content">Store verified content</h2>
+<p>Blobs are addressed by <code>sha256:</code> or <code>sha512:</code> digest; ingest verifies digest
+and size before a blob becomes visible (FEAT-21-002). Metadata is
+crash-consistent and safe across processes (FEAT-21-003). <strong>IMPLEMENTED.</strong></p>
+<h2 id="snapshots-and-layers">Snapshots and layers</h2>
+<p>A typed snapshot model with active, committed and view snapshots (FEAT-21-005)
+and layer immutability (FEAT-21-006). <code>OciLayerStore</code> keys unpacked layer
+stacks by OCI chain ID so images that share a base share snapshots.
+<strong>IMPLEMENTED.</strong></p>
+<h2 id="choose-a-backend">Choose a backend</h2>
+<p>Capability probing selects a backend (FEAT-21-004):</p>
+<ul>
+<li><strong>Overlay</strong> (FEAT-21-007): overlayfs layer directories on ext4, XFS and tmpfs.</li>
+<li><strong>Btrfs</strong> (FEAT-21-008): subvolumes, read-only snapshots and qgroup quotas.</li>
+<li><strong>Reflink</strong> (FEAT-21-009): <code>FICLONE</code> tree clones, with an explicit copy
+fallback for tests.</li>
+</ul>
+<p>Backend logic is <strong>IMPLEMENTED</strong>; real kernel behavior is
+<strong>PROTECTED/ENVIRONMENT-GATED</strong> by lane.</p>
+<h2 id="unpack-and-export-oci-layers">Unpack and export OCI layers</h2>
+<p>Policy-driven unpacking of uncompressed, gzip and zstd layers (FEAT-21-010)
+with path containment (FEAT-21-011), compression and diff ID verification
+(FEAT-21-012), and commit and diff export (FEAT-21-013). zstd uses a pinned,
+statically linked libzstd. <strong>IMPLEMENTED.</strong></p>
+<h2 id="manage-lifetime-and-capacity">Manage lifetime and capacity</h2>
+<p>Named references, leases and garbage collection (FEAT-21-014), per-container
+quotas (FEAT-21-015), single-victim LRU eviction of snapshot-only content
+(FEAT-21-030). <strong>IMPLEMENTED.</strong></p>
+<h2 id="run-rootless-and-mount">Run rootless and mount</h2>
+<p>Rootless operation, including mapped stores (FEAT-21-016), mount plans and
+convenience mounts (FEAT-21-017), descriptor-pinned mount plans (FEAT-21-024)
+and descriptor-rooted store opening (FEAT-21-025). Plans are applied through
+<a href="https://github.com/mauve/Mauve.Sandbox">Mauve.Sandbox</a>. Portable logic is
+<strong>IMPLEMENTED</strong>; rootless and mount behavior is <strong>PROTECTED/ENVIRONMENT-GATED</strong>.</p>
+<h2 id="read-snapshots-without-following-links">Read snapshots without following links</h2>
+<p>Contained single-tree reads, leased full-tree and overlay snapshot readers,
+no-link file streaming, metadata and directory listing, merged snapshot access,
+entry handles, and root and pin identity checks (FEAT-21-021 to FEAT-21-029,
+FEAT-21-031 to FEAT-21-034). <strong>IMPLEMENTED.</strong></p>
+<h2 id="observe-and-measure">Observe and measure</h2>
+<p><code>LoggerMessage</code> source-generated logging, a <code>Mauve.Storage</code> meter and stable
+<code>MS-STORAGE-NNNN</code> codes (FEAT-21-018), the lazy materialization seam
+(FEAT-21-019), bounded streaming and performance evidence (FEAT-21-020).</p>
+<h2 id="known-limits">Known limits</h2>
+<ul>
+<li>Linux only. Native libzstd linking is built for <code>linux-x64</code> and
+<code>linux-arm64</code>; musl publishes must supply a static library through
+<code>MauveZstdStaticLibrary</code>.</li>
+<li>Delta-tree entry handles are not supported.</li>
+<li>Shipping libzstd inside the NuGet packages for consumer Native AOT publishes
+is <strong>PLANNED</strong>; see <a href="https://github.com/mauve/Mauve.Storage/blob/c01bfb11abcd62f7bded27ed5b79dec101b77262/docs/RELEASING.md">docs/RELEASING.md</a>.</li>
+</ul>
+
+</article>
+
+
+        <div class="next-article d-print-none border-top" id="nextArticle"></div>
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          Mauve.Storage documentation
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

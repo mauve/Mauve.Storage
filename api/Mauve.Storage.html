@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Namespace Mauve.Storage | Mauve.Storage </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Namespace Mauve.Storage | Mauve.Storage ">
+      
+      
+      <link rel="icon" href="../favicon.ico">
+      <link rel="stylesheet" href="../public/docfx.min.css">
+      <link rel="stylesheet" href="../public/main.css">
+      <meta name="docfx:navrel" content="../toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="../">
+      
+      
+      
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  <link rel="canonical" href="https://mauve.github.io/Mauve.Storage/main/api/Mauve.Storage.html">
+</head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="ManagedReference">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../index.html">
+            <img id="logo" class="svg" src="../logo.svg" alt="Mauve.Storage">
+            Mauve.Storage
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="Mauve.Storage">
+
+  <h1 id="Mauve_Storage" data-uid="Mauve.Storage" class="text-break">Namespace Mauve.Storage</h1>
+  <div class="markdown level0 summary"></div>
+  <div class="markdown level0 conceptual"></div>
+  <div class="markdown level0 remarks"></div>
+
+    <h3 id="classes">
+Classes
+</h3>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Mauve.Storage.ActiveSnapshot.html">ActiveSnapshot</a></dt>
+      <dd><p>A writable snapshot owned by the caller. Disposing it without <a class="xref" href="Mauve.Storage.ActiveSnapshot.html#Mauve_Storage_ActiveSnapshot_CommitAsync_Mauve_Storage_SnapshotKey_System_Threading_CancellationToken_">CommitAsync(SnapshotKey, CancellationToken)</a> or
+<a class="xref" href="Mauve.Storage.ActiveSnapshot.html#Mauve_Storage_ActiveSnapshot_Release">Release()</a> removes it.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Mauve.Storage.BlobInfo.html">BlobInfo</a></dt>
+      <dd><p>A stored blob.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Mauve.Storage.BlobStore.html">BlobStore</a></dt>
+      <dd><p>Content-addressed blob storage. Content becomes visible under its digest only after it was
+streamed, verified, and made durable; blobs are read-only once published.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Mauve.Storage.BlobWriteStream.html">BlobWriteStream</a></dt>
+      <dd><p>A temporary blob being written. Bytes are hashed as they are written; <a class="xref" href="Mauve.Storage.BlobWriteStream.html#Mauve_Storage_BlobWriteStream_CommitAsync_Mauve_Storage_Lease_System_Threading_CancellationToken_">CommitAsync(Lease, CancellationToken)</a> publishes
+the content under its computed digest. Disposing without committing discards it.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Mauve.Storage.DigestHasher.html">DigestHasher</a></dt>
+      <dd><p>Incremental digest computation over streamed content.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Mauve.Storage.FileMetadata.html">FileMetadata</a></dt>
+      <dd><p>Metadata applied to an entry written by <a class="xref" href="Mauve.Storage.SnapshotWriter.html">SnapshotWriter</a>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Mauve.Storage.GcOptions.html">GcOptions</a></dt>
+      <dd><p>Options for <a class="xref" href="Mauve.Storage.StorageStore.html#Mauve_Storage_StorageStore_CollectGarbageAsync_Mauve_Storage_GcOptions_System_Threading_CancellationToken_">CollectGarbageAsync(GcOptions?, CancellationToken)</a>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Mauve.Storage.GcResult.html">GcResult</a></dt>
+      <dd><p>The outcome of a garbage collection.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Mauve.Storage.Lease.html">Lease</a></dt>
+      <dd><p>Protects snapshots and blobs from garbage collection while held. A lease is a directory with a
+<code>flock</code>-held lock file: it is released by <a class="xref" href="Mauve.Storage.Lease.html#Mauve_Storage_Lease_DisposeAsync">DisposeAsync()</a> or when the owning process exits.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Mauve.Storage.MountedRootFs.html">MountedRootFs</a></dt>
+      <dd><p>A mounted snapshot root filesystem; disposing it detaches the mount.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Mauve.Storage.MountPlan.html">MountPlan</a></dt>
+      <dd><p>A description of how to mount a snapshot as a root filesystem. Plans contain absolute host paths
+beneath the store root and are applied by <code>Mauve.Sandbox</code> inside the sandbox mount namespace
+(<a class="xref" href="Mauve.Storage.MountPlan.html#Mauve_Storage_MountPlan_ApplyTo_Mauve_Sandbox_SandboxBuilder_">ApplyTo(SandboxBuilder)</a>) or mounted directly by root callers (<a class="xref" href="Mauve.Storage.ActiveSnapshot.html#Mauve_Storage_ActiveSnapshot_MountAsync_System_String_Mauve_Storage_MountPlanOptions_System_Threading_CancellationToken_">MountAsync(string, MountPlanOptions?, CancellationToken)</a>).
+A plan is valid only while the snapshot is alive (protected by its lease or reference).</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Mauve.Storage.MountPlanOptions.html">MountPlanOptions</a></dt>
+      <dd><p>Options for <a class="xref" href="Mauve.Storage.ActiveSnapshot.html#Mauve_Storage_ActiveSnapshot_GetMountPlan_Mauve_Storage_MountPlanOptions_">GetMountPlan(MountPlanOptions?)</a> and <a class="xref" href="Mauve.Storage.ViewSnapshot.html#Mauve_Storage_ViewSnapshot_GetMountPlan_Mauve_Storage_MountPlanOptions_">GetMountPlan(MountPlanOptions?)</a>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Mauve.Storage.PinnedSnapshotMountPlan.html">PinnedSnapshotMountPlan</a></dt>
+      <dd><p>An active-snapshot or committed-view mount plan with owned directory handles. The snapshot and
+store must remain alive until sandbox execution and this plan's disposal complete.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Mauve.Storage.PrepareOptions.html">PrepareOptions</a></dt>
+      <dd><p>Options for <a class="xref" href="Mauve.Storage.SnapshotStore.html#Mauve_Storage_SnapshotStore_PrepareAsync_Mauve_Storage_SnapshotKey_System_Nullable_Mauve_Storage_SnapshotKey__Mauve_Storage_PrepareOptions_Mauve_Storage_Lease_System_Threading_CancellationToken_">PrepareAsync(SnapshotKey, SnapshotKey?, PrepareOptions?, Lease, CancellationToken)</a>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Mauve.Storage.ReferenceInfo.html">ReferenceInfo</a></dt>
+      <dd><p>A named reference.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Mauve.Storage.ReferenceStore.html">ReferenceStore</a></dt>
+      <dd><p>Named garbage-collection roots (for example <code>fleet/generation/42</code> to a container snapshot).
+Updates are atomic: a reference always names either its old or its new target.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Mauve.Storage.SnapshotChange.html">SnapshotChange</a></dt>
+      <dd><p>One change between a snapshot and its parent.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Mauve.Storage.SnapshotDiff.html">SnapshotDiff</a></dt>
+      <dd><p>Enumerates the changes a snapshot makes to its parent in deterministic depth-first, ordinal order:
+within a directory, deletions precede additions, and a directory precedes its contents. The snapshot
+must not be written while the diff is read. Dispose to release descriptors.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Mauve.Storage.SnapshotInfo.html">SnapshotInfo</a></dt>
+      <dd><p>Snapshot metadata.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Mauve.Storage.SnapshotReadEntry.html">SnapshotReadEntry</a></dt>
+      <dd><p>Metadata of an entry in a committed snapshot.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Mauve.Storage.SnapshotReader.html">SnapshotReader</a></dt>
+      <dd><p>Bounded, contained reads from a committed snapshot. The store must
+remain open until this reader is disposed. The reader owns a separate lease.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Mauve.Storage.SnapshotStore.html">SnapshotStore</a></dt>
+      <dd><p>Typed snapshot management in the style of a containerd snapshotter: writable <em>active</em>
+snapshots are prepared on a committed parent, written, and committed to new immutable keys.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Mauve.Storage.SnapshotUsage.html">SnapshotUsage</a></dt>
+      <dd><p>Byte usage of a snapshot.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Mauve.Storage.SnapshotWriter.html">SnapshotWriter</a></dt>
+      <dd><p>Applies OCI layer semantics to an <a class="xref" href="Mauve.Storage.ActiveSnapshot.html">ActiveSnapshot</a>: entries replace what lower layers
+contain, <a class="xref" href="Mauve.Storage.SnapshotWriter.html#Mauve_Storage_SnapshotWriter_Whiteout_System_String_">Whiteout(string)</a> hides a lower entry, and <a class="xref" href="Mauve.Storage.SnapshotWriter.html#Mauve_Storage_SnapshotWriter_MarkOpaque_System_String_">MarkOpaque(string)</a> hides the lower
+contents of a directory. Entries written in this writer are never hidden by its own whiteouts.
+Paths are relative and normalized (<code>usr/bin/env</code>); the empty path is the root directory.
+Call <a class="xref" href="Mauve.Storage.SnapshotWriter.html#Mauve_Storage_SnapshotWriter_Complete">Complete()</a> before committing.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Mauve.Storage.SnapshotWriterOptions.html">SnapshotWriterOptions</a></dt>
+      <dd><p>Options for <a class="xref" href="Mauve.Storage.ActiveSnapshot.html#Mauve_Storage_ActiveSnapshot_OpenWriter_Mauve_Storage_SnapshotWriterOptions_">OpenWriter(SnapshotWriterOptions?)</a>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Mauve.Storage.StorageBackendFactory.html">StorageBackendFactory</a></dt>
+      <dd><p>A storage backend implementation. The set of backends is closed: use
+<code>OverlayBackend.Factory</code>, <code>BtrfsBackend.Factory</code>, or <code>ReflinkBackend.Factory</code>
+from the corresponding <code>Mauve.Storage.*</code> package.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Mauve.Storage.StorageBackendInfo.html">StorageBackendInfo</a></dt>
+      <dd><p>The opened backend and its capabilities.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Mauve.Storage.StorageErrorCodes.html">StorageErrorCodes</a></dt>
+      <dd><p>Stable <code>MS-STORAGE-NNNN</code> diagnostic codes (FEAT-21).</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Mauve.Storage.StorageException.html">StorageException</a></dt>
+      <dd><p>A storage failure with its stable <code>MS-STORAGE-NNNN</code> diagnostic code.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Mauve.Storage.StorageMetrics.html">StorageMetrics</a></dt>
+      <dd><p>Mauve.Storage instrumentation (<code>Mauve.Storage</code> meter).</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Mauve.Storage.StorageStore.html">StorageStore</a></dt>
+      <dd><p>A shared, crash-consistent store of blobs and snapshots rooted at one directory.
+Several processes may open the same root; they coordinate with <code>flock</code> on <code>&lt;root&gt;/.lock</code>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Mauve.Storage.StorageStoreOptions.html">StorageStoreOptions</a></dt>
+      <dd><p>Options for <a class="xref" href="Mauve.Storage.StorageStore.html#Mauve_Storage_StorageStore_OpenAsync_Mauve_Storage_StorageStoreOptions_Microsoft_Extensions_Logging_ILoggerFactory_System_Threading_CancellationToken_">OpenAsync(StorageStoreOptions, ILoggerFactory?, CancellationToken)</a>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Mauve.Storage.StoreUsage.html">StoreUsage</a></dt>
+      <dd><p>Store space usage.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Mauve.Storage.ViewSnapshot.html">ViewSnapshot</a></dt>
+      <dd><p>A read-only view of a committed snapshot. Disposing it removes the view.</p>
+</dd>
+    </dl>
+    <h3 id="structs">
+Structs
+</h3>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Mauve.Storage.Digest.html">Digest</a></dt>
+      <dd><p>A validated content digest in OCI form (<code>algorithm:lowercase-hex</code>).
+The default value is invalid; use <a class="xref" href="Mauve.Storage.Digest.html#Mauve_Storage_Digest_Parse_System_String_">Parse(string)</a>, <a class="xref" href="Mauve.Storage.Digest.html#Mauve_Storage_Digest_TryParse_System_String_Mauve_Storage_Digest__">TryParse(string?, out Digest)</a>, or <a class="xref" href="Mauve.Storage.Digest.html#Mauve_Storage_Digest_Compute_System_ReadOnlySpan_System_Byte__Mauve_Storage_DigestAlgorithm_">Compute(ReadOnlySpan&lt;byte&gt;, DigestAlgorithm)</a>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Mauve.Storage.EvictionPolicy.html">EvictionPolicy</a></dt>
+      <dd><p>Free-space and size targets for least-recently-used eviction.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Mauve.Storage.ReferenceName.html">ReferenceName</a></dt>
+      <dd><p>A validated reference (GC root) name, using the same grammar as <a class="xref" href="Mauve.Storage.SnapshotKey.html">SnapshotKey</a>,
+for example <code>fleet/generation/42</code>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Mauve.Storage.ReferenceTarget.html">ReferenceTarget</a></dt>
+      <dd><p>The target of a reference: exactly one of a snapshot key or a blob digest.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Mauve.Storage.SnapshotKey.html">SnapshotKey</a></dt>
+      <dd><p>A validated snapshot key. Keys are 1-200 characters of <code>[A-Za-z0-9._:@+=-]</code> separated by
+<code>/</code>; empty, <code>.</code>, and <code>..</code> segments are rejected. Keys are unique across active,
+committed, and view snapshots. The <code>oci/</code> prefix is reserved for <code>Mauve.Storage.Oci</code>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Mauve.Storage.StorageErrorCodeDefinition.html">StorageErrorCodeDefinition</a></dt>
+      <dd><p>A catalogued Mauve.Storage diagnostic.</p>
+</dd>
+    </dl>
+    <h3 id="enums">
+Enums
+</h3>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Mauve.Storage.DigestAlgorithm.html">DigestAlgorithm</a></dt>
+      <dd><p>Content digest algorithms accepted by the store.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Mauve.Storage.LayerImmutability.html">LayerImmutability</a></dt>
+      <dd><p>Committed-layer immutability mode.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Mauve.Storage.MountPlanKind.html">MountPlanKind</a></dt>
+      <dd><p>How a <a class="xref" href="Mauve.Storage.MountPlan.html">MountPlan</a> mounts a snapshot root.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Mauve.Storage.OwnershipMode.html">OwnershipMode</a></dt>
+      <dd><p>How a <a class="xref" href="Mauve.Storage.SnapshotWriter.html">SnapshotWriter</a> applies entry ownership.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Mauve.Storage.ParentSymlinkPolicy.html">ParentSymlinkPolicy</a></dt>
+      <dd><p>How a <a class="xref" href="Mauve.Storage.SnapshotWriter.html">SnapshotWriter</a> treats symbolic links in the parent components of an entry path.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Mauve.Storage.SnapshotChangeKind.html">SnapshotChangeKind</a></dt>
+      <dd><p>The kind of a <a class="xref" href="Mauve.Storage.SnapshotChange.html">SnapshotChange</a>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Mauve.Storage.SnapshotEntryType.html">SnapshotEntryType</a></dt>
+      <dd><p>The type of a changed entry.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Mauve.Storage.SnapshotKind.html">SnapshotKind</a></dt>
+      <dd><p>The lifecycle state of a snapshot.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Mauve.Storage.SnapshotNodeType.html">SnapshotNodeType</a></dt>
+      <dd><p>The type of a special file created by <a class="xref" href="Mauve.Storage.SnapshotWriter.html#Mauve_Storage_SnapshotWriter_CreateNode_System_String_Mauve_Storage_SnapshotNodeType_System_UInt32_System_UInt32_Mauve_Storage_FileMetadata_">CreateNode(string, SnapshotNodeType, uint, uint, FileMetadata)</a>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Mauve.Storage.StorageBackendKind.html">StorageBackendKind</a></dt>
+      <dd><p>Storage backend selection.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Mauve.Storage.StorageCapabilities.html">StorageCapabilities</a></dt>
+      <dd><p>Capabilities of the opened backend on the store filesystem.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Mauve.Storage.StorageIdentity.html">StorageIdentity</a></dt>
+      <dd><p>The privilege model of the calling process.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Mauve.Storage.TreeFormat.html">TreeFormat</a></dt>
+      <dd><p>How a backend materializes snapshot trees.</p>
+</dd>
+    </dl>
+
+
+</article>
+
+
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          Mauve.Storage documentation
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

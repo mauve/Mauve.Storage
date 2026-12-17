@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Class StorageStore | Mauve.Storage </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Class StorageStore | Mauve.Storage ">
+      
+      <meta name="description" content="A shared, crash-consistent store of blobs and snapshots rooted at one directory. Several processes may open the same root; they coordinate with flock on &amp;lt;root&amp;gt;/.lock.">
+      <link rel="icon" href="../favicon.ico">
+      <link rel="stylesheet" href="../public/docfx.min.css">
+      <link rel="stylesheet" href="../public/main.css">
+      <meta name="docfx:navrel" content="../toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="../">
+      
+      
+      
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="ManagedReference">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../index.html">
+            <img id="logo" class="svg" src="../logo.svg" alt="Mauve.Storage">
+            Mauve.Storage
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="Mauve.Storage.StorageStore">
+
+
+
+  <h1 id="Mauve_Storage_StorageStore" data-uid="Mauve.Storage.StorageStore" class="text-break">
+    <span dir="auto">Class StorageStore</span>
+  
+  </h1>
+
+  <div class="facts text-secondary">
+    <dl><dt>Namespace</dt><dd><span class="xref">Mauve</span>.<a class="xref" href="Mauve.Storage.html">Storage</a></dd></dl>
+  <dl><dt>Assembly</dt><dd>Mauve.Storage.dll</dd></dl>
+  </div>
+
+  <div class="markdown summary"><p>A shared, crash-consistent store of blobs and snapshots rooted at one directory.
+Several processes may open the same root; they coordinate with <code>flock</code> on <code>&lt;root&gt;/.lock</code>.</p>
+</div>
+  <div class="markdown conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public sealed class StorageStore : IAsyncDisposable</code></pre>
+  </div>
+
+
+
+
+  <dl class="typelist inheritance">
+    <dt>Inheritance</dt>
+    <dd>
+      <div><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object">object</a></div>
+      <div><span class="xref">StorageStore</span></div>
+    </dd>
+  </dl>
+
+  <dl class="typelist implements">
+    <dt>Implements</dt>
+    <dd>
+      <div><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.iasyncdisposable">IAsyncDisposable</a></div>
+    </dd>
+  </dl>
+
+
+  <dl class="typelist inheritedMembers">
+    <dt>Inherited Members</dt>
+    <dd>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.gettype">object.GetType()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.tostring">object.ToString()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.equals#system-object-equals(system-object)">object.Equals(object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.equals#system-object-equals(system-object-system-object)">object.Equals(object, object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.referenceequals">object.ReferenceEquals(object, object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.gethashcode">object.GetHashCode()</a>
+    </div>
+  </dd></dl>
+
+
+
+  <h2 id="Mauve_Storage_StorageStore_examples">Examples</h2>
+  <pre><code class="lang-csharp">await using var store = await StorageStore.OpenAsync(new StorageStoreOptions("/var/lib/example/storage")
+{
+    BackendFactories = [BtrfsBackend.Factory, ReflinkBackend.Factory, OverlayBackend.Factory],
+});
+await using var lease = await store.AcquireLeaseAsync();
+await using var container = await store.Snapshots.PrepareAsync(SnapshotKey.Create("example/container"), parent: null, PrepareOptions.Default, lease);
+container.GetMountPlan(MountPlanOptions.Default).ApplyTo(sandboxBuilder);</code></pre>
+
+
+
+
+  <h2 class="section" id="properties">Properties
+</h2>
+
+
+  <a id="Mauve_Storage_StorageStore_Backend_" data-uid="Mauve.Storage.StorageStore.Backend*" data-overload></a>
+
+  <h3 id="Mauve_Storage_StorageStore_Backend" data-uid="Mauve.Storage.StorageStore.Backend">
+    <span dir="auto">Backend</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>The selected backend and its capabilities.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public StorageBackendInfo Backend { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Storage.StorageBackendInfo.html">StorageBackendInfo</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Mauve_Storage_StorageStore_Blobs_" data-uid="Mauve.Storage.StorageStore.Blobs*" data-overload></a>
+
+  <h3 id="Mauve_Storage_StorageStore_Blobs" data-uid="Mauve.Storage.StorageStore.Blobs">
+    <span dir="auto">Blobs</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>The content-addressed blob store.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public BlobStore Blobs { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Storage.BlobStore.html">BlobStore</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Mauve_Storage_StorageStore_Options_" data-uid="Mauve.Storage.StorageStore.Options*" data-overload></a>
+
+  <h3 id="Mauve_Storage_StorageStore_Options" data-uid="Mauve.Storage.StorageStore.Options">
+    <span dir="auto">Options</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>The options the store was opened with.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public StorageStoreOptions Options { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Storage.StorageStoreOptions.html">StorageStoreOptions</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Mauve_Storage_StorageStore_References_" data-uid="Mauve.Storage.StorageStore.References*" data-overload></a>
+
+  <h3 id="Mauve_Storage_StorageStore_References" data-uid="Mauve.Storage.StorageStore.References">
+    <span dir="auto">References</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Named garbage-collection roots.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public ReferenceStore References { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Storage.ReferenceStore.html">ReferenceStore</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Mauve_Storage_StorageStore_RootPath_" data-uid="Mauve.Storage.StorageStore.RootPath*" data-overload></a>
+
+  <h3 id="Mauve_Storage_StorageStore_RootPath" data-uid="Mauve.Storage.StorageStore.RootPath">
+    <span dir="auto">RootPath</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>The canonical root path; for a descriptor-rooted store this is a label, not a filesystem capability.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public string RootPath { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Mauve_Storage_StorageStore_Snapshots_" data-uid="Mauve.Storage.StorageStore.Snapshots*" data-overload></a>
+
+  <h3 id="Mauve_Storage_StorageStore_Snapshots" data-uid="Mauve.Storage.StorageStore.Snapshots">
+    <span dir="auto">Snapshots</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>The snapshot store.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public SnapshotStore Snapshots { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Storage.SnapshotStore.html">SnapshotStore</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <h2 class="section" id="methods">Methods
+</h2>
+
+
+  <a id="Mauve_Storage_StorageStore_AcquireLeaseAsync_" data-uid="Mauve.Storage.StorageStore.AcquireLeaseAsync*" data-overload></a>
+
+  <h3 id="Mauve_Storage_StorageStore_AcquireLeaseAsync_System_Threading_CancellationToken_" data-uid="Mauve.Storage.StorageStore.AcquireLeaseAsync(System.Threading.CancellationToken)">
+    <span dir="auto">AcquireLeaseAsync(CancellationToken)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Acquires a lease that protects snapshots and blobs added to it while it is held.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public ValueTask&lt;Lease&gt; AcquireLeaseAsync(CancellationToken cancellationToken = default)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>cancellationToken</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.cancellationtoken">CancellationToken</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.valuetask-1">ValueTask</a>&lt;<a class="xref" href="Mauve.Storage.Lease.html">Lease</a>&gt;</dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+  <h4 class="section" id="Mauve_Storage_StorageStore_AcquireLeaseAsync_System_Threading_CancellationToken__remarks">Remarks</h4>
+  <div class="markdown level1 remarks"><p>A lease lives until disposed or until the owning process exits.</p>
+</div>
+
+
+
+
+  <a id="Mauve_Storage_StorageStore_CollectGarbageAsync_" data-uid="Mauve.Storage.StorageStore.CollectGarbageAsync*" data-overload></a>
+
+  <h3 id="Mauve_Storage_StorageStore_CollectGarbageAsync_Mauve_Storage_GcOptions_System_Threading_CancellationToken_" data-uid="Mauve.Storage.StorageStore.CollectGarbageAsync(Mauve.Storage.GcOptions,System.Threading.CancellationToken)">
+    <span dir="auto">CollectGarbageAsync(GcOptions?, CancellationToken)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Collects garbage under the exclusive store lock: removes dead leases, temporary entries, and unrooted
+active snapshots and views, then evicts unreferenced committed snapshots and blobs in least-recently-used
+order until the eviction targets are met.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public ValueTask&lt;GcResult&gt; CollectGarbageAsync(GcOptions? options = null, CancellationToken cancellationToken = default)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>options</code> <a class="xref" href="Mauve.Storage.GcOptions.html">GcOptions</a></dt>
+    <dd></dd>
+    <dt><code>cancellationToken</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.cancellationtoken">CancellationToken</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.valuetask-1">ValueTask</a>&lt;<a class="xref" href="Mauve.Storage.GcResult.html">GcResult</a>&gt;</dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Storage_StorageStore_DisposeAsync_" data-uid="Mauve.Storage.StorageStore.DisposeAsync*" data-overload></a>
+
+  <h3 id="Mauve_Storage_StorageStore_DisposeAsync" data-uid="Mauve.Storage.StorageStore.DisposeAsync">
+    <span dir="auto">DisposeAsync()</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public ValueTask DisposeAsync()</code></pre>
+  </div>
+
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.valuetask">ValueTask</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Storage_StorageStore_EvictOldestSnapshotAsync_" data-uid="Mauve.Storage.StorageStore.EvictOldestSnapshotAsync*" data-overload></a>
+
+  <h3 id="Mauve_Storage_StorageStore_EvictOldestSnapshotAsync_System_Threading_CancellationToken_" data-uid="Mauve.Storage.StorageStore.EvictOldestSnapshotAsync(System.Threading.CancellationToken)">
+    <span dir="auto">EvictOldestSnapshotAsync(CancellationToken)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Removes at most one least-recently-used eligible committed snapshot without evicting blobs.
+The caller can query actual free space before deciding whether to call again.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public ValueTask&lt;SnapshotKey?&gt; EvictOldestSnapshotAsync(CancellationToken cancellationToken = default)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>cancellationToken</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.cancellationtoken">CancellationToken</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.valuetask-1">ValueTask</a>&lt;<a class="xref" href="Mauve.Storage.SnapshotKey.html">SnapshotKey</a>?&gt;</dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+  <h4 class="section" id="Mauve_Storage_StorageStore_EvictOldestSnapshotAsync_System_Threading_CancellationToken__remarks">Remarks</h4>
+  <div class="markdown level1 remarks"><p>The store contents must be trusted and protected from uncoordinated modification.
+An error after the committed name is unlinked can leave an orphan for later recovery.</p>
+</div>
+
+
+
+
+  <a id="Mauve_Storage_StorageStore_GetUsageAsync_" data-uid="Mauve.Storage.StorageStore.GetUsageAsync*" data-overload></a>
+
+  <h3 id="Mauve_Storage_StorageStore_GetUsageAsync_System_Threading_CancellationToken_" data-uid="Mauve.Storage.StorageStore.GetUsageAsync(System.Threading.CancellationToken)">
+    <span dir="auto">GetUsageAsync(CancellationToken)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Returns store space usage.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public ValueTask&lt;StoreUsage&gt; GetUsageAsync(CancellationToken cancellationToken = default)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>cancellationToken</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.cancellationtoken">CancellationToken</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.valuetask-1">ValueTask</a>&lt;<a class="xref" href="Mauve.Storage.StoreUsage.html">StoreUsage</a>&gt;</dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Storage_StorageStore_OpenAsync_" data-uid="Mauve.Storage.StorageStore.OpenAsync*" data-overload></a>
+
+  <h3 id="Mauve_Storage_StorageStore_OpenAsync_Mauve_Storage_StorageStoreOptions_Microsoft_Extensions_Logging_ILoggerFactory_System_Threading_CancellationToken_" data-uid="Mauve.Storage.StorageStore.OpenAsync(Mauve.Storage.StorageStoreOptions,Microsoft.Extensions.Logging.ILoggerFactory,System.Threading.CancellationToken)">
+    <span dir="auto">OpenAsync(StorageStoreOptions, ILoggerFactory?, CancellationToken)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Opens (creating if needed) the store at <a class="xref" href="Mauve.Storage.StorageStoreOptions.html#Mauve_Storage_StorageStoreOptions_Root">Root</a>, selects and probes the
+backend, and removes abandoned temporary entries when no other process is using the store.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static ValueTask&lt;StorageStore&gt; OpenAsync(StorageStoreOptions options, ILoggerFactory? loggerFactory = null, CancellationToken cancellationToken = default)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>options</code> <a class="xref" href="Mauve.Storage.StorageStoreOptions.html">StorageStoreOptions</a></dt>
+    <dd></dd>
+    <dt><code>loggerFactory</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/microsoft.extensions.logging.iloggerfactory">ILoggerFactory</a></dt>
+    <dd></dd>
+    <dt><code>cancellationToken</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.cancellationtoken">CancellationToken</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.valuetask-1">ValueTask</a>&lt;<a class="xref" href="Mauve.Storage.StorageStore.html">StorageStore</a>&gt;</dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Storage.StorageException.html">StorageException</a></dt>
+    <dd><p>The root, lock, or backend record is unusable (<code>MS-STORAGE-0001</code>), or the backend is unsupported (<code>MS-STORAGE-0002</code>).</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Mauve_Storage_StorageStore_OpenPinnedAsync_" data-uid="Mauve.Storage.StorageStore.OpenPinnedAsync*" data-overload></a>
+
+  <h3 id="Mauve_Storage_StorageStore_OpenPinnedAsync_Microsoft_Win32_SafeHandles_SafeFileHandle_Mauve_Storage_StorageStoreOptions_Microsoft_Extensions_Logging_ILoggerFactory_System_Threading_CancellationToken_" data-uid="Mauve.Storage.StorageStore.OpenPinnedAsync(Microsoft.Win32.SafeHandles.SafeFileHandle,Mauve.Storage.StorageStoreOptions,Microsoft.Extensions.Logging.ILoggerFactory,System.Threading.CancellationToken)">
+    <span dir="auto">OpenPinnedAsync(SafeFileHandle, StorageStoreOptions, ILoggerFactory?, CancellationToken)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Opens a store from a caller-owned directory handle without resolving <a class="xref" href="Mauve.Storage.StorageStoreOptions.html#Mauve_Storage_StorageStoreOptions_Root">Root</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static ValueTask&lt;StorageStore&gt; OpenPinnedAsync(SafeFileHandle directory, StorageStoreOptions options, ILoggerFactory? loggerFactory = null, CancellationToken cancellationToken = default)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>directory</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/microsoft.win32.safehandles.safefilehandle">SafeFileHandle</a></dt>
+    <dd></dd>
+    <dt><code>options</code> <a class="xref" href="Mauve.Storage.StorageStoreOptions.html">StorageStoreOptions</a></dt>
+    <dd></dd>
+    <dt><code>loggerFactory</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/microsoft.extensions.logging.iloggerfactory">ILoggerFactory</a></dt>
+    <dd></dd>
+    <dt><code>cancellationToken</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.cancellationtoken">CancellationToken</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.valuetask-1">ValueTask</a>&lt;<a class="xref" href="Mauve.Storage.StorageStore.html">StorageStore</a>&gt;</dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+  <h4 class="section" id="Mauve_Storage_StorageStore_OpenPinnedAsync_Microsoft_Win32_SafeHandles_SafeFileHandle_Mauve_Storage_StorageStoreOptions_Microsoft_Extensions_Logging_ILoggerFactory_System_Threading_CancellationToken__remarks">Remarks</h4>
+  <div class="markdown level1 remarks"><p>The store retains an independent handle. The options root is a label only;
+pathname mount plans are unavailable. The caller must trust and protect the
+store contents and procfs for the lifetime of the store.</p>
+</div>
+
+
+
+
+
+</article>
+
+
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          Mauve.Storage documentation
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

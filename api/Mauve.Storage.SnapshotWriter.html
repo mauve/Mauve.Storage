@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Class SnapshotWriter | Mauve.Storage </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Class SnapshotWriter | Mauve.Storage ">
+      
+      <meta name="description" content="Applies OCI layer semantics to an : entries replace what lower layers contain,  hides a lower entry, and  hides the lower contents of a directory. Entries written in this writer are never hidden by its own whiteouts. Paths are relative and normalized (usr/bin/env); the empty path is the root directory. Call  before committing.">
+      <link rel="icon" href="../favicon.ico">
+      <link rel="stylesheet" href="../public/docfx.min.css">
+      <link rel="stylesheet" href="../public/main.css">
+      <meta name="docfx:navrel" content="../toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="../">
+      
+      
+      
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  <link rel="canonical" href="https://mauve.github.io/Mauve.Storage/main/api/Mauve.Storage.SnapshotWriter.html">
+</head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="ManagedReference">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../index.html">
+            <img id="logo" class="svg" src="../logo.svg" alt="Mauve.Storage">
+            Mauve.Storage
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="Mauve.Storage.SnapshotWriter">
+
+
+
+  <h1 id="Mauve_Storage_SnapshotWriter" data-uid="Mauve.Storage.SnapshotWriter" class="text-break">
+    <span dir="auto">Class SnapshotWriter</span>
+  
+  </h1>
+
+  <div class="facts text-secondary">
+    <dl><dt>Namespace</dt><dd><span class="xref">Mauve</span>.<a class="xref" href="Mauve.Storage.html">Storage</a></dd></dl>
+  <dl><dt>Assembly</dt><dd>Mauve.Storage.dll</dd></dl>
+  </div>
+
+  <div class="markdown summary"><p>Applies OCI layer semantics to an <a class="xref" href="Mauve.Storage.ActiveSnapshot.html">ActiveSnapshot</a>: entries replace what lower layers
+contain, <a class="xref" href="Mauve.Storage.SnapshotWriter.html#Mauve_Storage_SnapshotWriter_Whiteout_System_String_">Whiteout(string)</a> hides a lower entry, and <a class="xref" href="Mauve.Storage.SnapshotWriter.html#Mauve_Storage_SnapshotWriter_MarkOpaque_System_String_">MarkOpaque(string)</a> hides the lower
+contents of a directory. Entries written in this writer are never hidden by its own whiteouts.
+Paths are relative and normalized (<code>usr/bin/env</code>); the empty path is the root directory.
+Call <a class="xref" href="Mauve.Storage.SnapshotWriter.html#Mauve_Storage_SnapshotWriter_Complete">Complete()</a> before committing.</p>
+</div>
+  <div class="markdown conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public sealed class SnapshotWriter : IDisposable</code></pre>
+  </div>
+
+
+
+
+  <dl class="typelist inheritance">
+    <dt>Inheritance</dt>
+    <dd>
+      <div><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object">object</a></div>
+      <div><span class="xref">SnapshotWriter</span></div>
+    </dd>
+  </dl>
+
+  <dl class="typelist implements">
+    <dt>Implements</dt>
+    <dd>
+      <div><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.idisposable">IDisposable</a></div>
+    </dd>
+  </dl>
+
+
+  <dl class="typelist inheritedMembers">
+    <dt>Inherited Members</dt>
+    <dd>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.gettype">object.GetType()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.tostring">object.ToString()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.equals#system-object-equals(system-object)">object.Equals(object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.equals#system-object-equals(system-object-system-object)">object.Equals(object, object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.referenceequals">object.ReferenceEquals(object, object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.gethashcode">object.GetHashCode()</a>
+    </div>
+  </dd></dl>
+
+
+
+
+  <h2 id="Mauve_Storage_SnapshotWriter_remarks">Remarks</h2>
+  <div class="markdown level0 remarks"><p>On <a class="xref" href="Mauve.Storage.TreeFormat.html#Mauve_Storage_TreeFormat_Delta">Delta</a> stores (overlay) the writer records whiteouts as character device
+0:0 and opaque directories as an <code>overlay.opaque</code> attribute, copying lower directories up as
+needed. On <a class="xref" href="Mauve.Storage.TreeFormat.html#Mauve_Storage_TreeFormat_Full">Full</a> stores it edits the cloned tree directly.</p>
+</div>
+
+
+  <h2 class="section" id="properties">Properties
+</h2>
+
+
+  <a id="Mauve_Storage_SnapshotWriter_ContentBytes_" data-uid="Mauve.Storage.SnapshotWriter.ContentBytes*" data-overload></a>
+
+  <h3 id="Mauve_Storage_SnapshotWriter_ContentBytes" data-uid="Mauve.Storage.SnapshotWriter.ContentBytes">
+    <span dir="auto">ContentBytes</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>The number of file content bytes written so far.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public long ContentBytes { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int64">long</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Mauve_Storage_SnapshotWriter_EntryCount_" data-uid="Mauve.Storage.SnapshotWriter.EntryCount*" data-overload></a>
+
+  <h3 id="Mauve_Storage_SnapshotWriter_EntryCount" data-uid="Mauve.Storage.SnapshotWriter.EntryCount">
+    <span dir="auto">EntryCount</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>The number of entries written so far.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public long EntryCount { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int64">long</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <h2 class="section" id="methods">Methods
+</h2>
+
+
+  <a id="Mauve_Storage_SnapshotWriter_Complete_" data-uid="Mauve.Storage.SnapshotWriter.Complete*" data-overload></a>
+
+  <h3 id="Mauve_Storage_SnapshotWriter_Complete" data-uid="Mauve.Storage.SnapshotWriter.Complete">
+    <span dir="auto">Complete()</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Applies deferred directory timestamps. The writer cannot be used afterwards.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public void Complete()</code></pre>
+  </div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Storage_SnapshotWriter_CreateDirectory_" data-uid="Mauve.Storage.SnapshotWriter.CreateDirectory*" data-overload></a>
+
+  <h3 id="Mauve_Storage_SnapshotWriter_CreateDirectory_System_String_Mauve_Storage_FileMetadata_" data-uid="Mauve.Storage.SnapshotWriter.CreateDirectory(System.String,Mauve.Storage.FileMetadata)">
+    <span dir="auto">CreateDirectory(string, FileMetadata)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Creates <code class="paramref">path</code> as a directory, or updates the metadata of an existing directory.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public void CreateDirectory(string path, FileMetadata metadata)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>path</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd></dd>
+    <dt><code>metadata</code> <a class="xref" href="Mauve.Storage.FileMetadata.html">FileMetadata</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Storage_SnapshotWriter_CreateHardLink_" data-uid="Mauve.Storage.SnapshotWriter.CreateHardLink*" data-overload></a>
+
+  <h3 id="Mauve_Storage_SnapshotWriter_CreateHardLink_System_String_System_String_" data-uid="Mauve.Storage.SnapshotWriter.CreateHardLink(System.String,System.String)">
+    <span dir="auto">CreateHardLink(string, string)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Creates <code class="paramref">path</code> as a hard link to the existing non-directory <code class="paramref">target</code>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public void CreateHardLink(string path, string target)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>path</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd></dd>
+    <dt><code>target</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Storage_SnapshotWriter_CreateNode_" data-uid="Mauve.Storage.SnapshotWriter.CreateNode*" data-overload></a>
+
+  <h3 id="Mauve_Storage_SnapshotWriter_CreateNode_System_String_Mauve_Storage_SnapshotNodeType_System_UInt32_System_UInt32_Mauve_Storage_FileMetadata_" data-uid="Mauve.Storage.SnapshotWriter.CreateNode(System.String,Mauve.Storage.SnapshotNodeType,System.UInt32,System.UInt32,Mauve.Storage.FileMetadata)">
+    <span dir="auto">CreateNode(string, SnapshotNodeType, uint, uint, FileMetadata)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Creates a device node or named pipe. Device nodes require <a class="xref" href="Mauve.Storage.StorageIdentity.html#Mauve_Storage_StorageIdentity_Root">Root</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public void CreateNode(string path, SnapshotNodeType type, uint major, uint minor, FileMetadata metadata)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>path</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd></dd>
+    <dt><code>type</code> <a class="xref" href="Mauve.Storage.SnapshotNodeType.html">SnapshotNodeType</a></dt>
+    <dd></dd>
+    <dt><code>major</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.uint32">uint</a></dt>
+    <dd></dd>
+    <dt><code>minor</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.uint32">uint</a></dt>
+    <dd></dd>
+    <dt><code>metadata</code> <a class="xref" href="Mauve.Storage.FileMetadata.html">FileMetadata</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Storage_SnapshotWriter_CreateSymlink_" data-uid="Mauve.Storage.SnapshotWriter.CreateSymlink*" data-overload></a>
+
+  <h3 id="Mauve_Storage_SnapshotWriter_CreateSymlink_System_String_System_String_Mauve_Storage_FileMetadata_" data-uid="Mauve.Storage.SnapshotWriter.CreateSymlink(System.String,System.String,Mauve.Storage.FileMetadata)">
+    <span dir="auto">CreateSymlink(string, string, FileMetadata)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Creates or replaces the symbolic link <code class="paramref">path</code> pointing at <code class="paramref">target</code> (stored verbatim).</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public void CreateSymlink(string path, string target, FileMetadata metadata)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>path</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd></dd>
+    <dt><code>target</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd></dd>
+    <dt><code>metadata</code> <a class="xref" href="Mauve.Storage.FileMetadata.html">FileMetadata</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Storage_SnapshotWriter_Dispose_" data-uid="Mauve.Storage.SnapshotWriter.Dispose*" data-overload></a>
+
+  <h3 id="Mauve_Storage_SnapshotWriter_Dispose" data-uid="Mauve.Storage.SnapshotWriter.Dispose">
+    <span dir="auto">Dispose()</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public void Dispose()</code></pre>
+  </div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Storage_SnapshotWriter_MarkOpaque_" data-uid="Mauve.Storage.SnapshotWriter.MarkOpaque*" data-overload></a>
+
+  <h3 id="Mauve_Storage_SnapshotWriter_MarkOpaque_System_String_" data-uid="Mauve.Storage.SnapshotWriter.MarkOpaque(System.String)">
+    <span dir="auto">MarkOpaque(string)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Hides all lower contents of directory <code class="paramref">path</code> (an OCI <code>.wh..wh..opq</code> marker).</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public void MarkOpaque(string path)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>path</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Storage_SnapshotWriter_Whiteout_" data-uid="Mauve.Storage.SnapshotWriter.Whiteout*" data-overload></a>
+
+  <h3 id="Mauve_Storage_SnapshotWriter_Whiteout_System_String_" data-uid="Mauve.Storage.SnapshotWriter.Whiteout(System.String)">
+    <span dir="auto">Whiteout(string)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Hides the lower entry at <code class="paramref">path</code> (an OCI <code>.wh.</code> whiteout). Entries written by this
+writer stay visible; whiting out a missing entry is a no-op.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public void Whiteout(string path)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>path</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Storage_SnapshotWriter_WriteFileAsync_" data-uid="Mauve.Storage.SnapshotWriter.WriteFileAsync*" data-overload></a>
+
+  <h3 id="Mauve_Storage_SnapshotWriter_WriteFileAsync_System_String_Mauve_Storage_FileMetadata_System_IO_Stream_System_Int64_System_Threading_CancellationToken_" data-uid="Mauve.Storage.SnapshotWriter.WriteFileAsync(System.String,Mauve.Storage.FileMetadata,System.IO.Stream,System.Int64,System.Threading.CancellationToken)">
+    <span dir="auto">WriteFileAsync(string, FileMetadata, Stream, long, CancellationToken)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Creates or replaces the regular file <code class="paramref">path</code> with exactly <code class="paramref">size</code> bytes from <code class="paramref">content</code>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public ValueTask WriteFileAsync(string path, FileMetadata metadata, Stream content, long size, CancellationToken cancellationToken = default)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>path</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd></dd>
+    <dt><code>metadata</code> <a class="xref" href="Mauve.Storage.FileMetadata.html">FileMetadata</a></dt>
+    <dd></dd>
+    <dt><code>content</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.stream">Stream</a></dt>
+    <dd></dd>
+    <dt><code>size</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int64">long</a></dt>
+    <dd></dd>
+    <dt><code>cancellationToken</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.cancellationtoken">CancellationToken</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.valuetask">ValueTask</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Storage.StorageException.html">StorageException</a></dt>
+    <dd><p><code class="paramref">content</code> ended early (<code>MS-STORAGE-0007</code>).</p>
+</dd>
+  </dl>
+
+
+
+
+</article>
+
+
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          Mauve.Storage documentation
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

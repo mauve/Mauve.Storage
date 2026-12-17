@@ -1,0 +1,5655 @@
+# Mauve.Storage
+
+> Mauve.Storage is a NativeAOT-compatible Linux storage library for .NET 10. It stores OCI image content: digest-verified blobs, shared read-only layer snapshots, and writable container root filesystems on overlayfs, btrfs or reflink file systems, with commit, diff export, references, leases and garbage collection.
+
+This file is for AI coding agents. Read the rules below before writing or reviewing code that uses Mauve.Storage. The linked pages describe the same version as this file. A single-file version with full guides and an API summary is available as [llms-full.txt](https://mauve.github.io/Mauve.Storage/main/llms-full.txt).
+
+## Rules for correct usage
+
+- Linux only. Packages: `Mauve.Storage` (core), `Mauve.Storage.Oci` (unpack, commit), and one backend: `Mauve.Storage.Overlay`, `Mauve.Storage.Btrfs` or `Mauve.Storage.Reflink`. Keep all at one version. Storage depends on `Mauve.Sandbox` for mount plans; it never depends on Mauve.Fleet.
+- Open stores with `StorageStore.OpenAsync(new StorageStoreOptions(path) ...)` and dispose them (`await using`). Several processes can share one store; locking and crash recovery are built in.
+- Blob ingest verifies digest and size before the blob is visible. Never bypass verification or trust unverified content.
+- Snapshots are active (writable), committed (immutable) or views (read-only). Layers are immutable once committed.
+- Hold a lease for everything you create or touch; unreferenced, unleased content is garbage collected. Use named references for durable roots.
+- Unpack with the strict or full-fidelity policy deliberately; path containment is enforced and unsafe entries fail closed with a coded error.
+- Overlay, btrfs and reflink backends need matching kernel and file-system support. Probe capabilities rather than assuming; rootless stores need unprivileged user namespaces.
+- Mount plans describe how to mount a snapshot; apply them inside a `Mauve.Sandbox` mount namespace or as root. Keep stores, leases and descriptor-pinned plans alive while mounted.
+- NativeAOT and trimming: no reflection; libzstd is linked statically.
+
+## Docs
+
+- [README](https://mauve.github.io/Mauve.Storage/main/README.md): packages, installation and build.
+- [Features guide](https://mauve.github.io/Mauve.Storage/main/FEATURES.md): every capability with limits and status.
+- [Diagnostic codes](https://mauve.github.io/Mauve.Storage/main/docs/ERROR_CODES.md): every `MS-STORAGE-NNNN` code and operator action.
+- [Documentation site](https://mauve.github.io/Mauve.Storage/main/): rendered guides and API reference.
+
+## API reference
+
+- [Mauve.Storage](https://mauve.github.io/Mauve.Storage/main/api/Mauve.Storage.html): `StorageStore`, `BlobStore`, `ReferenceStore`, snapshots and mount plans.
+
+## Optional
+
+- [Changelog](https://mauve.github.io/Mauve.Storage/main/CHANGELOG.md)
+- [Source repository](https://github.com/mauve/Mauve.Storage)
+
+# Full documentation
+
+The sections below contain the guides, example READMEs, complete example sources and a public API summary for Mauve.Storage main. Links point to https://mauve.github.io/Mauve.Storage/main/.
+
+---
+
+Source: README.md
+
+# Mauve.Storage
+
+`Mauve.Storage` is a Native AOT-compatible .NET library for storing OCI image
+content for isolated Linux processes. It keeps blobs by verified digest, unpacks
+image layers into shared read-only snapshots, and creates writable container
+root filesystems on overlayfs, btrfs or reflink-capable file systems. Containers
+can be committed back into layers and OCI layer blobs. It needs no container
+engine.
+
+- Documentation: <https://mauve.github.io/Mauve.Storage/latest/>
+- Feature overview: [FEATURES.md](https://mauve.github.io/Mauve.Storage/main/FEATURES.md)
+- Changelog: [CHANGELOG.md](https://mauve.github.io/Mauve.Storage/main/CHANGELOG.md)
+- Diagnostic codes: [docs/ERROR_CODES.md](https://mauve.github.io/Mauve.Storage/main/docs/ERROR_CODES.md)
+- Requirements: [FEAT-21](https://github.com/mauve/Mauve.Storage/blob/c01bfb11abcd62f7bded27ed5b79dec101b77262/docs/Requirements/FEAT-21-Mauve-Storage.md)
+
+## Packages
+
+| Package | Contents |
+|---|---|
+| [`Mauve.Storage`](https://www.nuget.org/packages/Mauve.Storage) | Store, blobs, snapshots, references, leases, garbage collection, mount plans and the backend SPI |
+| [`Mauve.Storage.Oci`](https://www.nuget.org/packages/Mauve.Storage.Oci) | OCI layer unpack, unpack policies, commit and diff export |
+| [`Mauve.Storage.Overlay`](https://www.nuget.org/packages/Mauve.Storage.Overlay) | overlayfs backend |
+| [`Mauve.Storage.Btrfs`](https://www.nuget.org/packages/Mauve.Storage.Btrfs) | btrfs backend |
+| [`Mauve.Storage.Reflink`](https://www.nuget.org/packages/Mauve.Storage.Reflink) | reflink backend |
+
+```sh
+dotnet add package Mauve.Storage.Oci
+dotnet add package Mauve.Storage.Overlay
+```
+
+Mauve.Storage targets .NET 10 on Linux. It depends on the BCL,
+`Microsoft.Extensions.Logging.Abstractions`, [`Mauve.Sandbox`](https://github.com/mauve/Mauve.Sandbox)
+and a pinned, statically linked libzstd. The [package README](https://github.com/mauve/Mauve.Storage/blob/c01bfb11abcd62f7bded27ed5b79dec101b77262/src/Mauve.Storage/README.md)
+has concepts, examples, unpack policies and rootless setup.
+
+## Build and test
+
+The repository uses the .NET 11 SDK (`global.json`).
+
+```sh
+dotnet restore Mauve.Storage.slnx
+dotnet build Mauve.Storage.slnx -c Release
+dotnet test Mauve.Storage.slnx -c Release --no-build
+```
+
+Overlay, btrfs, XFS, rootless and privileged lanes are environment-gated and
+reported as skipped when unavailable; see
+[docs/validation-targets.md](https://github.com/mauve/Mauve.Storage/blob/c01bfb11abcd62f7bded27ed5b79dec101b77262/docs/validation-targets.md) and
+[docs/validation-gaps.md](https://github.com/mauve/Mauve.Storage/blob/c01bfb11abcd62f7bded27ed5b79dec101b77262/docs/validation-gaps.md). Contributions: see
+[CONTRIBUTING.md](https://github.com/mauve/Mauve.Storage/blob/c01bfb11abcd62f7bded27ed5b79dec101b77262/CONTRIBUTING.md). Releases: see [docs/RELEASING.md](https://github.com/mauve/Mauve.Storage/blob/c01bfb11abcd62f7bded27ed5b79dec101b77262/docs/RELEASING.md).
+
+## License
+
+MIT, see [LICENSE](https://github.com/mauve/Mauve.Storage/blob/c01bfb11abcd62f7bded27ed5b79dec101b77262/LICENSE).
+
+---
+
+Source: FEATURES.md
+
+# Mauve.Storage features
+
+This guide is the feature overview for Mauve.Storage. Each section names the
+owning requirement in [FEAT-21](https://github.com/mauve/Mauve.Storage/blob/c01bfb11abcd62f7bded27ed5b79dec101b77262/docs/Requirements/FEAT-21-Mauve-Storage.md) and
+its evidence status. **IMPLEMENTED** items are covered by portable tests;
+**PROTECTED/ENVIRONMENT-GATED** items are evidence only where the named lane
+ran (overlayfs, btrfs, XFS, rootless or privileged); **PLANNED** items do not
+exist yet. Per-requirement evidence is in
+[docs/validation-gaps.md](https://github.com/mauve/Mauve.Storage/blob/c01bfb11abcd62f7bded27ed5b79dec101b77262/docs/validation-gaps.md). Installation is described
+in the [README](https://mauve.github.io/Mauve.Storage/main/index.md#packages); diagnostics are in
+[ERROR_CODES.md](https://mauve.github.io/Mauve.Storage/main/docs/ERROR_CODES.md).
+
+## Store verified content
+
+Blobs are addressed by `sha256:` or `sha512:` digest; ingest verifies digest
+and size before a blob becomes visible (FEAT-21-002). Metadata is
+crash-consistent and safe across processes (FEAT-21-003). **IMPLEMENTED.**
+
+## Snapshots and layers
+
+A typed snapshot model with active, committed and view snapshots (FEAT-21-005)
+and layer immutability (FEAT-21-006). `OciLayerStore` keys unpacked layer
+stacks by OCI chain ID so images that share a base share snapshots.
+**IMPLEMENTED.**
+
+## Choose a backend
+
+Capability probing selects a backend (FEAT-21-004):
+
+- **Overlay** (FEAT-21-007): overlayfs layer directories on ext4, XFS and tmpfs.
+- **Btrfs** (FEAT-21-008): subvolumes, read-only snapshots and qgroup quotas.
+- **Reflink** (FEAT-21-009): `FICLONE` tree clones, with an explicit copy
+  fallback for tests.
+
+Backend logic is **IMPLEMENTED**; real kernel behavior is
+**PROTECTED/ENVIRONMENT-GATED** by lane.
+
+## Unpack and export OCI layers
+
+Policy-driven unpacking of uncompressed, gzip and zstd layers (FEAT-21-010)
+with path containment (FEAT-21-011), compression and diff ID verification
+(FEAT-21-012), and commit and diff export (FEAT-21-013). zstd uses a pinned,
+statically linked libzstd. **IMPLEMENTED.**
+
+## Manage lifetime and capacity
+
+Named references, leases and garbage collection (FEAT-21-014), per-container
+quotas (FEAT-21-015), single-victim LRU eviction of snapshot-only content
+(FEAT-21-030). **IMPLEMENTED.**
+
+## Run rootless and mount
+
+Rootless operation, including mapped stores (FEAT-21-016), mount plans and
+convenience mounts (FEAT-21-017), descriptor-pinned mount plans (FEAT-21-024)
+and descriptor-rooted store opening (FEAT-21-025). Plans are applied through
+[Mauve.Sandbox](https://github.com/mauve/Mauve.Sandbox). Portable logic is
+**IMPLEMENTED**; rootless and mount behavior is **PROTECTED/ENVIRONMENT-GATED**.
+
+## Read snapshots without following links
+
+Contained single-tree reads, leased full-tree and overlay snapshot readers,
+no-link file streaming, metadata and directory listing, merged snapshot access,
+entry handles, and root and pin identity checks (FEAT-21-021 to FEAT-21-029,
+FEAT-21-031 to FEAT-21-034). **IMPLEMENTED.**
+
+## Observe and measure
+
+`LoggerMessage` source-generated logging, a `Mauve.Storage` meter and stable
+`MS-STORAGE-NNNN` codes (FEAT-21-018), the lazy materialization seam
+(FEAT-21-019), bounded streaming and performance evidence (FEAT-21-020).
+
+## Known limits
+
+- Linux only. Native libzstd linking is built for `linux-x64` and
+  `linux-arm64`; musl publishes must supply a static library through
+  `MauveZstdStaticLibrary`.
+- Delta-tree entry handles are not supported.
+- Shipping libzstd inside the NuGet packages for consumer Native AOT publishes
+  is **PLANNED**; see [docs/RELEASING.md](https://github.com/mauve/Mauve.Storage/blob/c01bfb11abcd62f7bded27ed5b79dec101b77262/docs/RELEASING.md).
+
+---
+
+Source: docs/ERROR_CODES.md
+
+# Mauve.Storage diagnostic codes
+
+Every visible Mauve.Storage warning or error carries a stable `MS-STORAGE-NNNN` code. Codes `0001`–`0099` are runtime diagnostics catalogued in `StorageErrorCodes` (`Definitions`); codes `01xx` are emitted by the repository's build and verification scripts. Codes are never reused.
+
+## Runtime diagnostics
+
+| Code | Severity | Requirement | Meaning | Operator action |
+| --- | --- | --- | --- | --- |
+| `MS-STORAGE-0001` | Error | FEAT-21-003 | The storage root, layout, backend record, or store lock could not be opened. | Check that the root exists on a supported local filesystem, is writable by the caller, and was created by the same backend and format version. |
+| `MS-STORAGE-0002` | Error | FEAT-21-004 | The selected storage backend or a requested capability is not supported by the host or the store filesystem. | Select a backend whose probe succeeds, move the store to a supporting filesystem, or remove the unsupported request. |
+| `MS-STORAGE-0003` | Error | FEAT-21-002 | Content did not match its expected digest, diff ID, or size, so it was not published. | Re-fetch the content from a trusted source; the store was left unchanged. |
+| `MS-STORAGE-0004` | Error | FEAT-21-005 | A requested blob, snapshot, or reference does not exist in the store. | Ingest or unpack the content first, or correct the requested key. |
+| `MS-STORAGE-0005` | Error | FEAT-21-005 | A snapshot key or reference name already exists. | Choose a unique key, or remove the existing entry when it is no longer used. |
+| `MS-STORAGE-0006` | Error | FEAT-21-014 | A snapshot or blob is still a parent, referenced, leased, or mounted, so it was not removed. | Remove dependent snapshots, references, leases, and mounts first. |
+| `MS-STORAGE-0007` | Error | FEAT-21-011 | Layer content or a snapshot pin was rejected by validation or path containment rules. | Inspect the reported entry or snapshot; use trusted storage and a compliant image or an explicitly reviewed unpack policy. |
+| `MS-STORAGE-0008` | Error | FEAT-21-011 | Layer content or storage inventory exceeded a configured size, entry count, or path length limit. | Use a smaller image or reduce the store inventory; raise configurable limits only after review. |
+| `MS-STORAGE-0009` | Error | FEAT-21-015 | A quota was requested but the store filesystem cannot enforce it (missing project quota or qgroup support, or rootless mode). | Format the filesystem with project quota support, enable btrfs quotas, run as root, or remove the quota request. |
+| `MS-STORAGE-0010` | Error | FEAT-21-003 | A storage filesystem operation failed; the detail includes the operation and errno. | Inspect the errno and free space, fix the host condition, and retry. |
+| `MS-STORAGE-0011` | Information | FEAT-21-014 | Garbage collection completed and reports reclaimed blobs, snapshots, and bytes. | No action required. |
+| `MS-STORAGE-0012` | Warning | FEAT-21-003 | An incomplete or corrupt store entry was discarded during open or garbage collection. | No action required unless repeated; repeated discards indicate crashes or disk faults. |
+| `MS-STORAGE-0013` | Error | FEAT-21-019 | Lazy materialization was requested but is not implemented. | Pull and unpack the full layer instead. |
+| `MS-STORAGE-0014` | Error | FEAT-21-017 | A snapshot mount could not be created or removed. | Inspect the errno; ensure the caller has mount privileges in its mount namespace and that the backend filesystem supports the mount. |
+| `MS-STORAGE-0015` | Error | FEAT-21-007 | A snapshot chain exceeded the backend's maximum layer depth. | Flatten the image or reduce its layer count. |
+| `MS-STORAGE-0016` | Information | FEAT-21-010 | A layer was unpacked into a committed snapshot. | No action required. |
+| `MS-STORAGE-0017` | Error | FEAT-21-012 | Compressed content could not be decompressed or used an unsupported media type. | Use a gzip, zstd, or uncompressed tar layer and verify the blob. |
+| `MS-STORAGE-0018` | Warning | FEAT-21-014 | Garbage collection could not reach the configured free-space or size target because all remaining content is in use. | Release references or leases, or increase store capacity. |
+
+## Build and verification diagnostics
+
+| Code | Severity | Requirement | Meaning | Operator action |
+| --- | --- | --- | --- | --- |
+| `MS-STORAGE-0101` | Error | FEAT-21-012 | A repository script or helper was invoked with missing or invalid arguments. | Read the printed usage line and rerun with the documented arguments. |
+| `MS-STORAGE-0102` | Error | FEAT-21-012 | A required command or the zstd static library is missing for the libzstd build or a Native AOT publish. | Install the listed commands, or pass `MauveZstdStaticLibrary` for musl publishes. |
+| `MS-STORAGE-0103` | Error | FEAT-21-012 | A fetched libzstd source tarball does not match its pinned SHA-256 in `eng/versions.env`. | Delete the cached tarball and refetch; never bypass the pin. |
+| `MS-STORAGE-0104` | Error | FEAT-21-012 | The libzstd build or Native AOT link was asked for an unsupported runtime identifier. | Use a supported `linux-x64`, `linux-arm64`, `linux-musl-x64` or `linux-musl-arm64` identifier. |
+| `MS-STORAGE-0105` | Error | FEAT-21-016 | The caller lacks at least 65535 subordinate ids in `/etc/subuid` and `/etc/subgid` for the mapped-userns helper. | Provision the allocation for the caller in both files and retry. |
+
+---
+
+Source: CHANGELOG.md
+
+# Changelog
+
+All notable changes to this project will be documented here. The format is
+based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
+versions follow [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-17
+
+### Added
+
+- First standalone release of `Mauve.Storage`, `Mauve.Storage.Oci`,
+  `Mauve.Storage.Overlay`, `Mauve.Storage.Btrfs` and `Mauve.Storage.Reflink`,
+  extracted with their history from Mauve.Fleet: verified content-addressed
+  blobs, typed snapshots with immutable layers, overlay, btrfs and reflink
+  backends, policy-driven OCI layer unpacking, commit and diff export,
+  references, leases and garbage collection, quotas, rootless operation, mount
+  plans and no-link snapshot readers.
+- Stable `MS-STORAGE-NNNN` diagnostic codes, including the `01xx` build and
+  script codes.
+
+---
+
+# Example sources
+
+Each example has an equivalent Declarative (generated) and Manual (explicit model) implementation.
+
+---
+
+# Public API summary
+
+Generated from the Mauve.Storage assemblies. Full API pages: https://mauve.github.io/Mauve.Storage/main/api/
+
+## Class ActiveSnapshot
+
+A writable snapshot owned by the caller. Disposing it without <xref href="Mauve.Storage.ActiveSnapshot.CommitAsync(Mauve.Storage.SnapshotKey%2cSystem.Threading.CancellationToken)" data-throw-if-not-resolved="false"></xref> or
+
+```csharp
+public sealed class ActiveSnapshot : IAsyncDisposable
+```
+
+### Properties
+
+#### Format
+
+The backend tree format; <xref href="Mauve.Storage.TreeFormat.Delta" data-throw-if-not-resolved="false"></xref> trees contain only this snapshot's changes.
+
+```csharp
+public TreeFormat Format { get; }
+```
+
+#### Key
+
+The snapshot key.
+
+```csharp
+public SnapshotKey Key { get; }
+```
+
+#### Parent
+
+The committed parent, if any.
+
+```csharp
+public SnapshotKey? Parent { get; }
+```
+
+### Methods
+
+#### CommitAsync(SnapshotKey, CancellationToken)
+
+Commits the snapshot as immutable <code class="paramref">key</code> (which may equal <xref href="Mauve.Storage.ActiveSnapshot.Key" data-throw-if-not-resolved="false"></xref>). The handle
+
+```csharp
+public ValueTask<SnapshotInfo> CommitAsync(SnapshotKey key, CancellationToken cancellationToken = default)
+```
+
+#### DisposeAsync()
+
+```csharp
+public ValueTask DisposeAsync()
+```
+
+#### GetMountPlan(MountPlanOptions?)
+
+Returns a plan that mounts this snapshot writable (unless <xref href="Mauve.Storage.MountPlanOptions.ReadOnly" data-throw-if-not-resolved="false"></xref>).
+
+```csharp
+public MountPlan GetMountPlan(MountPlanOptions? options = null)
+```
+
+#### GetUsageAsync(CancellationToken)
+
+Returns the snapshot's own byte usage and quota.
+
+```csharp
+public ValueTask<SnapshotUsage> GetUsageAsync(CancellationToken cancellationToken = default)
+```
+
+#### MountAsync(string, MountPlanOptions?, CancellationToken)
+
+Mounts this snapshot at <code class="paramref">target</code> (root only). Dispose the result to unmount.
+
+```csharp
+public ValueTask<MountedRootFs> MountAsync(string target, MountPlanOptions? options = null, CancellationToken cancellationToken = default)
+```
+
+#### OpenDiff()
+
+Opens the changes this snapshot makes to its parent. Do not write the snapshot while reading.
+
+```csharp
+public SnapshotDiff OpenDiff()
+```
+
+#### OpenPinnedMountPlan(MountPlanOptions?)
+
+Pins the active snapshot's mount directories beneath the open store. The snapshot and
+
+```csharp
+public PinnedSnapshotMountPlan OpenPinnedMountPlan(MountPlanOptions? options = null)
+```
+
+#### OpenRoot()
+
+Opens the snapshot's own data directory. For <xref href="Mauve.Storage.TreeFormat.Delta" data-throw-if-not-resolved="false"></xref> stores this is only the
+
+```csharp
+public SafeFileHandle OpenRoot()
+```
+
+#### OpenWriter(SnapshotWriterOptions?)
+
+Opens a writer that applies layer changes (files, links, whiteouts, opaque directories) to this snapshot.
+
+```csharp
+public SnapshotWriter OpenWriter(SnapshotWriterOptions? options = null)
+```
+
+#### Release()
+
+Keeps the snapshot after this handle is disposed. Protect it with a reference
+
+```csharp
+public void Release()
+```
+
+## Class BlobInfo
+
+A stored blob.
+
+```csharp
+public sealed record BlobInfo : IEquatable<BlobInfo>
+```
+
+### Constructors
+
+#### BlobInfo(Digest, long)
+
+A stored blob.
+
+```csharp
+public BlobInfo(Digest Digest, long Size)
+```
+
+### Properties
+
+#### Digest
+
+The verified content digest.
+
+```csharp
+public Digest Digest { get; init; }
+```
+
+#### Size
+
+The content size in bytes.
+
+```csharp
+public long Size { get; init; }
+```
+
+### Methods
+
+#### <Clone>$()
+
+```csharp
+public BlobInfo <Clone>$()
+```
+
+#### Deconstruct(out Digest, out long)
+
+```csharp
+public void Deconstruct(out Digest Digest, out long Size)
+```
+
+#### Equals(object?)
+
+```csharp
+public override bool Equals(object? obj)
+```
+
+#### Equals(BlobInfo?)
+
+```csharp
+public bool Equals(BlobInfo? other)
+```
+
+#### GetHashCode()
+
+```csharp
+public override int GetHashCode()
+```
+
+#### ToString()
+
+```csharp
+public override string ToString()
+```
+
+### Operators
+
+#### operator ==(BlobInfo?, BlobInfo?)
+
+```csharp
+public static bool operator ==(BlobInfo? left, BlobInfo? right)
+```
+
+#### operator !=(BlobInfo?, BlobInfo?)
+
+```csharp
+public static bool operator !=(BlobInfo? left, BlobInfo? right)
+```
+
+## Class BlobStore
+
+Content-addressed blob storage. Content becomes visible under its digest only after it was
+
+```csharp
+public sealed class BlobStore
+```
+
+### Methods
+
+#### CreateWriterAsync(DigestAlgorithm, CancellationToken)
+
+Creates a writer for content whose digest is not known in advance (for example a commit output).
+
+```csharp
+public ValueTask<BlobWriteStream> CreateWriterAsync(DigestAlgorithm algorithm = DigestAlgorithm.Sha256, CancellationToken cancellationToken = default)
+```
+
+#### ImportFileAsync(string, Digest, Lease, CancellationToken)
+
+Imports a local file (for example during migration), verifying digest and size.
+
+```csharp
+public ValueTask<BlobInfo> ImportFileAsync(string path, Digest expected, Lease lease, CancellationToken cancellationToken = default)
+```
+
+#### IngestAsync(Digest, long, Stream, Lease, CancellationToken)
+
+Streams <code class="paramref">source</code> into the store and publishes it as <code class="paramref">expected</code>
+
+```csharp
+public ValueTask<BlobInfo> IngestAsync(Digest expected, long expectedSize, Stream source, Lease lease, CancellationToken cancellationToken = default)
+```
+
+#### ListAsync(CancellationToken)
+
+Enumerates stored blob digests.
+
+```csharp
+public IAsyncEnumerable<BlobInfo> ListAsync(CancellationToken cancellationToken = default)
+```
+
+#### OpenReadAsync(Digest, CancellationToken)
+
+Opens a published blob for reading and records the access for LRU eviction.
+
+```csharp
+public ValueTask<Stream> OpenReadAsync(Digest digest, CancellationToken cancellationToken = default)
+```
+
+#### TryGetAsync(Digest, bool, CancellationToken)
+
+Returns blob information, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> when absent.
+
+```csharp
+public ValueTask<BlobInfo?> TryGetAsync(Digest digest, bool verify = false, CancellationToken cancellationToken = default)
+```
+
+#### TryProtectAsync(Digest, Lease, CancellationToken)
+
+Adds an existing blob to <code class="paramref">lease</code>; returns <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> when absent.
+
+```csharp
+public ValueTask<BlobInfo?> TryProtectAsync(Digest digest, Lease lease, CancellationToken cancellationToken = default)
+```
+
+## Class BlobWriteStream
+
+A temporary blob being written. Bytes are hashed as they are written; <xref href="Mauve.Storage.BlobWriteStream.CommitAsync(Mauve.Storage.Lease%2cSystem.Threading.CancellationToken)" data-throw-if-not-resolved="false"></xref> publishes
+
+```csharp
+public sealed class BlobWriteStream : Stream, IDisposable, IAsyncDisposable
+```
+
+### Properties
+
+#### CanRead
+
+```csharp
+public override bool CanRead { get; }
+```
+
+#### CanSeek
+
+```csharp
+public override bool CanSeek { get; }
+```
+
+#### CanWrite
+
+```csharp
+public override bool CanWrite { get; }
+```
+
+#### Length
+
+```csharp
+public override long Length { get; }
+```
+
+#### Position
+
+```csharp
+public override long Position { get; set; }
+```
+
+### Methods
+
+#### CommitAsync(Lease, CancellationToken)
+
+Publishes the written content under its computed digest and adds it to <code class="paramref">lease</code>.
+
+```csharp
+public ValueTask<BlobInfo> CommitAsync(Lease lease, CancellationToken cancellationToken = default)
+```
+
+#### Dispose(bool)
+
+```csharp
+protected override void Dispose(bool disposing)
+```
+
+#### DisposeAsync()
+
+```csharp
+public override ValueTask DisposeAsync()
+```
+
+#### Flush()
+
+```csharp
+public override void Flush()
+```
+
+#### Read(byte[], int, int)
+
+```csharp
+public override int Read(byte[] buffer, int offset, int count)
+```
+
+#### Seek(long, SeekOrigin)
+
+```csharp
+public override long Seek(long offset, SeekOrigin origin)
+```
+
+#### SetLength(long)
+
+```csharp
+public override void SetLength(long value)
+```
+
+#### Write(byte[], int, int)
+
+```csharp
+public override void Write(byte[] buffer, int offset, int count)
+```
+
+#### Write(ReadOnlySpan<byte>)
+
+```csharp
+public override void Write(ReadOnlySpan<byte> buffer)
+```
+
+#### WriteAsync(ReadOnlyMemory<byte>, CancellationToken)
+
+```csharp
+public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+```
+
+#### WriteAsync(byte[], int, int, CancellationToken)
+
+```csharp
+public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+```
+
+## Class BtrfsBackend
+
+The btrfs storage backend. Each snapshot is a btrfs subvolume holding a complete tree; children
+
+```csharp
+public static class BtrfsBackend
+```
+
+### Remarks
+
+<p>
+
+### Properties
+
+#### Factory
+
+The factory to add to <xref href="Mauve.Storage.StorageStoreOptions.BackendFactories" data-throw-if-not-resolved="false"></xref>.
+
+```csharp
+public static StorageBackendFactory Factory { get; }
+```
+
+## Struct Digest
+
+A validated content digest in OCI form (<code>algorithm:lowercase-hex</code>).
+
+```csharp
+public readonly struct Digest : ISpanFormattable, IFormattable, IEquatable<Digest>
+```
+
+### Properties
+
+#### Algorithm
+
+The digest algorithm.
+
+```csharp
+public DigestAlgorithm Algorithm { get; }
+```
+
+#### Hex
+
+The lowercase hexadecimal digest value.
+
+```csharp
+public string Hex { get; }
+```
+
+#### IsValid
+
+True when this value was produced by parsing or hashing.
+
+```csharp
+public bool IsValid { get; }
+```
+
+### Methods
+
+#### Compute(ReadOnlySpan<byte>, DigestAlgorithm)
+
+Computes the digest of a byte span.
+
+```csharp
+public static Digest Compute(ReadOnlySpan<byte> content, DigestAlgorithm algorithm = DigestAlgorithm.Sha256)
+```
+
+#### Equals(object)
+
+```csharp
+public override bool Equals(object obj)
+```
+
+#### Equals(Digest)
+
+```csharp
+public bool Equals(Digest other)
+```
+
+#### FromHash(DigestAlgorithm, ReadOnlySpan<byte>)
+
+Creates a digest from raw hash bytes.
+
+```csharp
+public static Digest FromHash(DigestAlgorithm algorithm, ReadOnlySpan<byte> hash)
+```
+
+#### GetHashCode()
+
+```csharp
+public override int GetHashCode()
+```
+
+#### Parse(string)
+
+Parses an OCI digest string.
+
+```csharp
+public static Digest Parse(string value)
+```
+
+#### ToString()
+
+Returns the canonical <code>algorithm:hex</code> form.
+
+```csharp
+public override string ToString()
+```
+
+#### ToString(string?, IFormatProvider?)
+
+```csharp
+public string ToString(string? format, IFormatProvider? formatProvider)
+```
+
+#### TryFormat(Span<char>, out int, ReadOnlySpan<char>, IFormatProvider?)
+
+```csharp
+public bool TryFormat(Span<char> destination, out int charsWritten, ReadOnlySpan<char> format, IFormatProvider? provider)
+```
+
+#### TryParse(string?, out Digest)
+
+Tries to parse an OCI digest string.
+
+```csharp
+public static bool TryParse(string? value, out Digest digest)
+```
+
+### Operators
+
+#### operator ==(Digest, Digest)
+
+```csharp
+public static bool operator ==(Digest left, Digest right)
+```
+
+#### operator !=(Digest, Digest)
+
+```csharp
+public static bool operator !=(Digest left, Digest right)
+```
+
+## Enum DigestAlgorithm
+
+Content digest algorithms accepted by the store.
+
+```csharp
+public enum DigestAlgorithm
+```
+
+### Fields
+
+- `None = 0`
+Not specified; rejected wherever a value is required.
+
+- `Sha256 = 1`
+SHA-256 (<code>sha256:</code>, 64 lowercase hex characters).
+
+- `Sha512 = 2`
+SHA-512 (<code>sha512:</code>, 128 lowercase hex characters).
+
+## Class DigestHasher
+
+Incremental digest computation over streamed content.
+
+```csharp
+public sealed class DigestHasher : IDisposable
+```
+
+### Remarks
+
+Creates a hasher for <code class="paramref">algorithm</code>.
+
+### Constructors
+
+#### DigestHasher(DigestAlgorithm)
+
+Incremental digest computation over streamed content.
+
+```csharp
+public DigestHasher(DigestAlgorithm algorithm = DigestAlgorithm.Sha256)
+```
+
+### Properties
+
+#### Algorithm
+
+The digest algorithm.
+
+```csharp
+public DigestAlgorithm Algorithm { get; }
+```
+
+#### Length
+
+The number of bytes appended.
+
+```csharp
+public long Length { get; }
+```
+
+### Methods
+
+#### Append(ReadOnlySpan<byte>)
+
+Appends content.
+
+```csharp
+public void Append(ReadOnlySpan<byte> content)
+```
+
+#### Complete()
+
+Returns the digest of all appended content and resets the hasher.
+
+```csharp
+public Digest Complete()
+```
+
+#### Dispose()
+
+```csharp
+public void Dispose()
+```
+
+## Struct EvictionPolicy
+
+Free-space and size targets for least-recently-used eviction.
+
+```csharp
+public readonly struct EvictionPolicy : IEquatable<EvictionPolicy>
+```
+
+### Constructors
+
+#### EvictionPolicy(long, long)
+
+Free-space and size targets for least-recently-used eviction.
+
+```csharp
+public EvictionPolicy(long MinimumFreeBytes, long MaximumStoreBytes)
+```
+
+### Properties
+
+#### IsEnabled
+
+True when any target is set.
+
+```csharp
+public bool IsEnabled { get; }
+```
+
+#### MaximumStoreBytes
+
+Evict until committed snapshots and blobs use at most this many bytes; zero disables.
+
+```csharp
+public long MaximumStoreBytes { get; init; }
+```
+
+#### MinimumFreeBytes
+
+Evict until the store filesystem has at least this many available bytes; zero disables.
+
+```csharp
+public long MinimumFreeBytes { get; init; }
+```
+
+#### None
+
+No eviction; collection removes only unreachable temporary and active content.
+
+```csharp
+public static EvictionPolicy None { get; }
+```
+
+### Methods
+
+#### Deconstruct(out long, out long)
+
+```csharp
+public void Deconstruct(out long MinimumFreeBytes, out long MaximumStoreBytes)
+```
+
+#### Equals(object)
+
+```csharp
+public override bool Equals(object obj)
+```
+
+#### Equals(EvictionPolicy)
+
+```csharp
+public bool Equals(EvictionPolicy other)
+```
+
+#### GetHashCode()
+
+```csharp
+public override int GetHashCode()
+```
+
+#### ToString()
+
+```csharp
+public override string ToString()
+```
+
+### Operators
+
+#### operator ==(EvictionPolicy, EvictionPolicy)
+
+```csharp
+public static bool operator ==(EvictionPolicy left, EvictionPolicy right)
+```
+
+#### operator !=(EvictionPolicy, EvictionPolicy)
+
+```csharp
+public static bool operator !=(EvictionPolicy left, EvictionPolicy right)
+```
+
+## Class FileMetadata
+
+Metadata applied to an entry written by <xref href="Mauve.Storage.SnapshotWriter" data-throw-if-not-resolved="false"></xref>.
+
+```csharp
+public sealed record FileMetadata : IEquatable<FileMetadata>
+```
+
+### Constructors
+
+#### FileMetadata()
+
+```csharp
+public FileMetadata()
+```
+
+### Properties
+
+#### ExtendedAttributes
+
+Extended attributes. Names must be in the <code>user.</code>, <code>trusted.</code>, or <code>security.</code> namespace;
+
+```csharp
+public IReadOnlyList<KeyValuePair<string, byte[]>> ExtendedAttributes { get; init; }
+```
+
+#### GroupId
+
+The owning group ID (ignored with <xref href="Mauve.Storage.OwnershipMode.Squash" data-throw-if-not-resolved="false"></xref>).
+
+```csharp
+public uint GroupId { get; init; }
+```
+
+#### Mode
+
+Permission bits including set-user-ID, set-group-ID, and sticky (<code>07777</code> mask).
+
+```csharp
+public uint Mode { get; init; }
+```
+
+#### ModifiedTime
+
+The modification time; access time is set to the same value.
+
+```csharp
+public DateTimeOffset ModifiedTime { get; init; }
+```
+
+#### UserId
+
+The owning user ID (ignored with <xref href="Mauve.Storage.OwnershipMode.Squash" data-throw-if-not-resolved="false"></xref>).
+
+```csharp
+public uint UserId { get; init; }
+```
+
+### Methods
+
+#### <Clone>$()
+
+```csharp
+public FileMetadata <Clone>$()
+```
+
+#### Equals(object?)
+
+```csharp
+public override bool Equals(object? obj)
+```
+
+#### Equals(FileMetadata?)
+
+```csharp
+public bool Equals(FileMetadata? other)
+```
+
+#### GetHashCode()
+
+```csharp
+public override int GetHashCode()
+```
+
+#### ToString()
+
+```csharp
+public override string ToString()
+```
+
+### Operators
+
+#### operator ==(FileMetadata?, FileMetadata?)
+
+```csharp
+public static bool operator ==(FileMetadata? left, FileMetadata? right)
+```
+
+#### operator !=(FileMetadata?, FileMetadata?)
+
+```csharp
+public static bool operator !=(FileMetadata? left, FileMetadata? right)
+```
+
+## Class GcOptions
+
+Options for <xref href="Mauve.Storage.StorageStore.CollectGarbageAsync(Mauve.Storage.GcOptions%2cSystem.Threading.CancellationToken)" data-throw-if-not-resolved="false"></xref>.
+
+```csharp
+public sealed record GcOptions : IEquatable<GcOptions>
+```
+
+### Constructors
+
+#### GcOptions()
+
+```csharp
+public GcOptions()
+```
+
+### Properties
+
+#### Default
+
+Collect unreachable content and use the store's configured eviction targets.
+
+```csharp
+public static GcOptions Default { get; }
+```
+
+#### Eviction
+
+Eviction targets overriding the store default; <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> uses the store default.
+
+```csharp
+public EvictionPolicy? Eviction { get; init; }
+```
+
+#### MinimumAge
+
+Active snapshots and temporary entries younger than this are never collected.
+
+```csharp
+public TimeSpan MinimumAge { get; init; }
+```
+
+### Methods
+
+#### <Clone>$()
+
+```csharp
+public GcOptions <Clone>$()
+```
+
+#### Equals(object?)
+
+```csharp
+public override bool Equals(object? obj)
+```
+
+#### Equals(GcOptions?)
+
+```csharp
+public bool Equals(GcOptions? other)
+```
+
+#### GetHashCode()
+
+```csharp
+public override int GetHashCode()
+```
+
+#### ToString()
+
+```csharp
+public override string ToString()
+```
+
+### Operators
+
+#### operator ==(GcOptions?, GcOptions?)
+
+```csharp
+public static bool operator ==(GcOptions? left, GcOptions? right)
+```
+
+#### operator !=(GcOptions?, GcOptions?)
+
+```csharp
+public static bool operator !=(GcOptions? left, GcOptions? right)
+```
+
+## Class GcResult
+
+The outcome of a garbage collection.
+
+```csharp
+public sealed record GcResult : IEquatable<GcResult>
+```
+
+### Constructors
+
+#### GcResult(int, int, long, bool)
+
+The outcome of a garbage collection.
+
+```csharp
+public GcResult(int RemovedBlobs, int RemovedSnapshots, long ReclaimedBytes, bool TargetsMet)
+```
+
+### Properties
+
+#### ReclaimedBytes
+
+Approximate bytes reclaimed.
+
+```csharp
+public long ReclaimedBytes { get; init; }
+```
+
+#### RemovedBlobs
+
+Blobs removed.
+
+```csharp
+public int RemovedBlobs { get; init; }
+```
+
+#### RemovedSnapshots
+
+Snapshots removed.
+
+```csharp
+public int RemovedSnapshots { get; init; }
+```
+
+#### TargetsMet
+
+False when eviction targets could not be met because remaining content is in use.
+
+```csharp
+public bool TargetsMet { get; init; }
+```
+
+### Methods
+
+#### <Clone>$()
+
+```csharp
+public GcResult <Clone>$()
+```
+
+#### Deconstruct(out int, out int, out long, out bool)
+
+```csharp
+public void Deconstruct(out int RemovedBlobs, out int RemovedSnapshots, out long ReclaimedBytes, out bool TargetsMet)
+```
+
+#### Equals(object?)
+
+```csharp
+public override bool Equals(object? obj)
+```
+
+#### Equals(GcResult?)
+
+```csharp
+public bool Equals(GcResult? other)
+```
+
+#### GetHashCode()
+
+```csharp
+public override int GetHashCode()
+```
+
+#### ToString()
+
+```csharp
+public override string ToString()
+```
+
+### Operators
+
+#### operator ==(GcResult?, GcResult?)
+
+```csharp
+public static bool operator ==(GcResult? left, GcResult? right)
+```
+
+#### operator !=(GcResult?, GcResult?)
+
+```csharp
+public static bool operator !=(GcResult? left, GcResult? right)
+```
+
+## Enum LayerImmutability
+
+Committed-layer immutability mode.
+
+```csharp
+public enum LayerImmutability
+```
+
+### Fields
+
+- `Advisory = 1`
+Immutability is a convention only; the store reports this through <xref href="Mauve.Storage.StorageBackendInfo.Capabilities" data-throw-if-not-resolved="false"></xref>.
+
+- `Enforced = 0`
+Committed snapshots are immutable through the backend mechanism (default).
+
+## Class Lease
+
+Protects snapshots and blobs from garbage collection while held. A lease is a directory with a
+
+```csharp
+public sealed class Lease : IAsyncDisposable
+```
+
+### Properties
+
+#### Id
+
+The lease identifier.
+
+```csharp
+public string Id { get; }
+```
+
+### Methods
+
+#### DisposeAsync()
+
+Releases the lease; protected content becomes collectable unless otherwise rooted.
+
+```csharp
+public ValueTask DisposeAsync()
+```
+
+## Class MountPlan
+
+A description of how to mount a snapshot as a root filesystem. Plans contain absolute host paths
+
+```csharp
+public sealed record MountPlan : IEquatable<MountPlan>
+```
+
+### Properties
+
+#### FileSystemType
+
+The filesystem type (<code>overlay</code>), or empty for <xref href="Mauve.Storage.MountPlanKind.Bind" data-throw-if-not-resolved="false"></xref>.
+
+```csharp
+public string FileSystemType { get; }
+```
+
+#### Kind
+
+The mount kind.
+
+```csharp
+public MountPlanKind Kind { get; }
+```
+
+#### NoDevices
+
+Mount <code>nodev</code>.
+
+```csharp
+public bool NoDevices { get; }
+```
+
+#### NoExecute
+
+Mount <code>noexec</code>.
+
+```csharp
+public bool NoExecute { get; }
+```
+
+#### NoSetUid
+
+Mount <code>nosuid</code>.
+
+```csharp
+public bool NoSetUid { get; }
+```
+
+#### Parameters
+
+Ordered <code>fsconfig</code> parameters; a <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> value is a flag.
+
+```csharp
+public IReadOnlyList<KeyValuePair<string, string?>> Parameters { get; }
+```
+
+#### ReadOnly
+
+Mount read-only.
+
+```csharp
+public bool ReadOnly { get; }
+```
+
+#### SandboxOptions
+
+The equivalent <code>Mauve.Sandbox</code> mount options.
+
+```csharp
+public SandboxMountOptions SandboxOptions { get; }
+```
+
+#### SandboxParameters
+
+The <code>fsconfig</code> parameters as <code>Mauve.Sandbox</code> values.
+
+```csharp
+public IReadOnlyList<SandboxFileSystemParameter> SandboxParameters { get; }
+```
+
+#### Source
+
+The bind source directory, or the filesystem source string.
+
+```csharp
+public string Source { get; }
+```
+
+### Methods
+
+#### <Clone>$()
+
+```csharp
+public MountPlan <Clone>$()
+```
+
+#### ApplyTo(SandboxBuilder)
+
+Configures <code class="paramref">builder</code> to use this plan as the sandbox root filesystem.
+
+```csharp
+public SandboxBuilder ApplyTo(SandboxBuilder builder)
+```
+
+#### Equals(object?)
+
+```csharp
+public override bool Equals(object? obj)
+```
+
+#### Equals(MountPlan?)
+
+```csharp
+public bool Equals(MountPlan? other)
+```
+
+#### GetHashCode()
+
+```csharp
+public override int GetHashCode()
+```
+
+#### ToSandboxMount(string)
+
+Returns a <code>Mauve.Sandbox</code> mount of this plan at <code class="paramref">target</code> inside the sandbox.
+
+```csharp
+public SandboxMount ToSandboxMount(string target)
+```
+
+#### ToString()
+
+```csharp
+public override string ToString()
+```
+
+### Operators
+
+#### operator ==(MountPlan?, MountPlan?)
+
+```csharp
+public static bool operator ==(MountPlan? left, MountPlan? right)
+```
+
+#### operator !=(MountPlan?, MountPlan?)
+
+```csharp
+public static bool operator !=(MountPlan? left, MountPlan? right)
+```
+
+## Enum MountPlanKind
+
+How a <xref href="Mauve.Storage.MountPlan" data-throw-if-not-resolved="false"></xref> mounts a snapshot root.
+
+```csharp
+public enum MountPlanKind
+```
+
+### Fields
+
+- `Bind = 1`
+A bind mount of <xref href="Mauve.Storage.MountPlan.Source" data-throw-if-not-resolved="false"></xref>.
+
+- `FileSystem = 2`
+A new-mount-API filesystem (<code>fsopen</code>/<code>fsconfig</code>/<code>fsmount</code>), for example overlay.
+
+- `None = 0`
+Not specified; rejected wherever a value is required.
+
+## Class MountPlanOptions
+
+Options for <xref href="Mauve.Storage.ActiveSnapshot.GetMountPlan(Mauve.Storage.MountPlanOptions)" data-throw-if-not-resolved="false"></xref> and <xref href="Mauve.Storage.ViewSnapshot.GetMountPlan(Mauve.Storage.MountPlanOptions)" data-throw-if-not-resolved="false"></xref>.
+
+```csharp
+public sealed record MountPlanOptions : IEquatable<MountPlanOptions>
+```
+
+### Constructors
+
+#### MountPlanOptions()
+
+```csharp
+public MountPlanOptions()
+```
+
+### Properties
+
+#### Default
+
+Default options: <code>nosuid</code> and <code>nodev</code>.
+
+```csharp
+public static MountPlanOptions Default { get; }
+```
+
+#### NoDevices
+
+Disallow device-node access. Defaults to <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">true</a>.
+
+```csharp
+public bool NoDevices { get; init; }
+```
+
+#### NoExecute
+
+Disallow execution.
+
+```csharp
+public bool NoExecute { get; init; }
+```
+
+#### NoSetUid
+
+Ignore set-user-ID and set-group-ID bits. Defaults to <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">true</a>.
+
+```csharp
+public bool NoSetUid { get; init; }
+```
+
+#### ReadOnly
+
+Mount read-only even when the snapshot is writable.
+
+```csharp
+public bool ReadOnly { get; init; }
+```
+
+### Methods
+
+#### <Clone>$()
+
+```csharp
+public MountPlanOptions <Clone>$()
+```
+
+#### Equals(object?)
+
+```csharp
+public override bool Equals(object? obj)
+```
+
+#### Equals(MountPlanOptions?)
+
+```csharp
+public bool Equals(MountPlanOptions? other)
+```
+
+#### GetHashCode()
+
+```csharp
+public override int GetHashCode()
+```
+
+#### ToString()
+
+```csharp
+public override string ToString()
+```
+
+### Operators
+
+#### operator ==(MountPlanOptions?, MountPlanOptions?)
+
+```csharp
+public static bool operator ==(MountPlanOptions? left, MountPlanOptions? right)
+```
+
+#### operator !=(MountPlanOptions?, MountPlanOptions?)
+
+```csharp
+public static bool operator !=(MountPlanOptions? left, MountPlanOptions? right)
+```
+
+## Class MountedRootFs
+
+A mounted snapshot root filesystem; disposing it detaches the mount.
+
+```csharp
+public sealed class MountedRootFs : IAsyncDisposable
+```
+
+### Properties
+
+#### Plan
+
+The mounted plan.
+
+```csharp
+public MountPlan Plan { get; }
+```
+
+#### Target
+
+The mount point.
+
+```csharp
+public string Target { get; }
+```
+
+### Methods
+
+#### DisposeAsync()
+
+```csharp
+public ValueTask DisposeAsync()
+```
+
+## Struct ChainId
+
+The OCI chain ID of a layer stack: <code>ChainID(L0) = DiffID(L0)</code> and
+
+```csharp
+public readonly struct ChainId : IEquatable<ChainId>
+```
+
+### Constructors
+
+#### ChainId(Digest)
+
+The OCI chain ID of a layer stack: <code>ChainID(L0) = DiffID(L0)</code> and
+
+```csharp
+public ChainId(Digest Digest)
+```
+
+### Properties
+
+#### Digest
+
+The chain digest.
+
+```csharp
+public Digest Digest { get; init; }
+```
+
+#### SnapshotKey
+
+The snapshot key under which <xref href="Mauve.Storage.Oci.OciLayerStore" data-throw-if-not-resolved="false"></xref> commits this chain.
+
+```csharp
+public SnapshotKey SnapshotKey { get; }
+```
+
+### Methods
+
+#### Compute(IReadOnlyList<DiffId>)
+
+Returns the chain IDs of every prefix of <code class="paramref">diffIds</code>.
+
+```csharp
+public static IReadOnlyList<ChainId> Compute(IReadOnlyList<DiffId> diffIds)
+```
+
+#### Deconstruct(out Digest)
+
+```csharp
+public void Deconstruct(out Digest Digest)
+```
+
+#### Equals(object)
+
+```csharp
+public override bool Equals(object obj)
+```
+
+#### Equals(ChainId)
+
+```csharp
+public bool Equals(ChainId other)
+```
+
+#### GetHashCode()
+
+```csharp
+public override int GetHashCode()
+```
+
+#### Next(ChainId?, DiffId)
+
+Returns the chain ID of <code class="paramref">parent</code> extended by <code class="paramref">diffId</code>.
+
+```csharp
+public static ChainId Next(ChainId? parent, DiffId diffId)
+```
+
+#### Parse(string)
+
+Parses <code>algorithm:hex</code>.
+
+```csharp
+public static ChainId Parse(string value)
+```
+
+#### ToString()
+
+```csharp
+public override string ToString()
+```
+
+#### TryFromSnapshotKey(SnapshotKey, out ChainId)
+
+Returns the chain ID encoded in an <xref href="Mauve.Storage.Oci.OciLayerStore" data-throw-if-not-resolved="false"></xref> snapshot key.
+
+```csharp
+public static bool TryFromSnapshotKey(SnapshotKey key, out ChainId chainId)
+```
+
+### Operators
+
+#### operator ==(ChainId, ChainId)
+
+```csharp
+public static bool operator ==(ChainId left, ChainId right)
+```
+
+#### operator !=(ChainId, ChainId)
+
+```csharp
+public static bool operator !=(ChainId left, ChainId right)
+```
+
+## Struct DiffId
+
+The digest of an uncompressed layer tar stream (OCI <code>rootfs.diff_ids</code>).
+
+```csharp
+public readonly struct DiffId : IEquatable<DiffId>
+```
+
+### Constructors
+
+#### DiffId(Digest)
+
+The digest of an uncompressed layer tar stream (OCI <code>rootfs.diff_ids</code>).
+
+```csharp
+public DiffId(Digest Digest)
+```
+
+### Properties
+
+#### Digest
+
+The uncompressed tar digest.
+
+```csharp
+public Digest Digest { get; init; }
+```
+
+### Methods
+
+#### Deconstruct(out Digest)
+
+```csharp
+public void Deconstruct(out Digest Digest)
+```
+
+#### Equals(object)
+
+```csharp
+public override bool Equals(object obj)
+```
+
+#### Equals(DiffId)
+
+```csharp
+public bool Equals(DiffId other)
+```
+
+#### GetHashCode()
+
+```csharp
+public override int GetHashCode()
+```
+
+#### Parse(string)
+
+Parses <code>algorithm:hex</code>.
+
+```csharp
+public static DiffId Parse(string value)
+```
+
+#### ToString()
+
+```csharp
+public override string ToString()
+```
+
+### Operators
+
+#### operator ==(DiffId, DiffId)
+
+```csharp
+public static bool operator ==(DiffId left, DiffId right)
+```
+
+#### operator !=(DiffId, DiffId)
+
+```csharp
+public static bool operator !=(DiffId left, DiffId right)
+```
+
+## Interface IBlobRangeSource
+
+Random-access reads of a remote blob, used by lazy materialization (PLANNED).
+
+```csharp
+public interface IBlobRangeSource
+```
+
+### Methods
+
+#### ReadAsync(Digest, long, Memory<byte>, CancellationToken)
+
+Reads up to <code class="paramref">destination</code>.Length bytes of <code class="paramref">blob</code> starting at <code class="paramref">offset</code>.
+
+```csharp
+ValueTask<int> ReadAsync(Digest blob, long offset, Memory<byte> destination, CancellationToken cancellationToken)
+```
+
+## Class OciCommitOptions
+
+Options for <xref href="Mauve.Storage.Oci.OciLayerStore.CommitAsync(Mauve.Storage.ActiveSnapshot%2cMauve.Storage.Oci.OciCommitOptions%2cMauve.Storage.Lease%2cSystem.Threading.CancellationToken)" data-throw-if-not-resolved="false"></xref> and <xref href="Mauve.Storage.Oci.OciLayerStore.ExportDiffAsync(Mauve.Storage.SnapshotKey%2cSystem.IO.Stream%2cMauve.Storage.Oci.OciCommitOptions%2cSystem.Threading.CancellationToken)" data-throw-if-not-resolved="false"></xref>.
+
+```csharp
+public sealed record OciCommitOptions : IEquatable<OciCommitOptions>
+```
+
+### Constructors
+
+#### OciCommitOptions()
+
+```csharp
+public OciCommitOptions()
+```
+
+### Properties
+
+#### Compression
+
+The blob compression. Defaults to <xref href="Mauve.Storage.Oci.OciCompression.Gzip" data-throw-if-not-resolved="false"></xref>.
+
+```csharp
+public OciCompression Compression { get; init; }
+```
+
+#### Default
+
+gzip at the default level.
+
+```csharp
+public static OciCommitOptions Default { get; }
+```
+
+#### ZstdLevel
+
+The zstd level (1-19). Defaults to 3.
+
+```csharp
+public int ZstdLevel { get; init; }
+```
+
+### Methods
+
+#### <Clone>$()
+
+```csharp
+public OciCommitOptions <Clone>$()
+```
+
+#### Equals(object?)
+
+```csharp
+public override bool Equals(object? obj)
+```
+
+#### Equals(OciCommitOptions?)
+
+```csharp
+public bool Equals(OciCommitOptions? other)
+```
+
+#### GetHashCode()
+
+```csharp
+public override int GetHashCode()
+```
+
+#### ToString()
+
+```csharp
+public override string ToString()
+```
+
+### Operators
+
+#### operator ==(OciCommitOptions?, OciCommitOptions?)
+
+```csharp
+public static bool operator ==(OciCommitOptions? left, OciCommitOptions? right)
+```
+
+#### operator !=(OciCommitOptions?, OciCommitOptions?)
+
+```csharp
+public static bool operator !=(OciCommitOptions? left, OciCommitOptions? right)
+```
+
+## Class OciCommitResult
+
+The result of <xref href="Mauve.Storage.Oci.OciLayerStore.CommitAsync(Mauve.Storage.ActiveSnapshot%2cMauve.Storage.Oci.OciCommitOptions%2cMauve.Storage.Lease%2cSystem.Threading.CancellationToken)" data-throw-if-not-resolved="false"></xref>.
+
+```csharp
+public sealed record OciCommitResult : IEquatable<OciCommitResult>
+```
+
+### Constructors
+
+#### OciCommitResult(OciLayerDescriptor, DiffId, ChainId, bool)
+
+The result of <xref href="Mauve.Storage.Oci.OciLayerStore.CommitAsync(Mauve.Storage.ActiveSnapshot%2cMauve.Storage.Oci.OciCommitOptions%2cMauve.Storage.Lease%2cSystem.Threading.CancellationToken)" data-throw-if-not-resolved="false"></xref>.
+
+```csharp
+public OciCommitResult(OciLayerDescriptor Layer, DiffId DiffId, ChainId ChainId, bool Reused)
+```
+
+### Properties
+
+#### ChainId
+
+The chain ID of the committed snapshot.
+
+```csharp
+public ChainId ChainId { get; init; }
+```
+
+#### DiffId
+
+The diff ID.
+
+```csharp
+public DiffId DiffId { get; init; }
+```
+
+#### Layer
+
+The descriptor of the emitted blob, including its <xref href="Mauve.Storage.Oci.OciLayerDescriptor.DiffId" data-throw-if-not-resolved="false"></xref>.
+
+```csharp
+public OciLayerDescriptor Layer { get; init; }
+```
+
+#### Reused
+
+Whether an identical chain already existed and the container snapshot was discarded.
+
+```csharp
+public bool Reused { get; init; }
+```
+
+### Methods
+
+#### <Clone>$()
+
+```csharp
+public OciCommitResult <Clone>$()
+```
+
+#### Deconstruct(out OciLayerDescriptor, out DiffId, out ChainId, out bool)
+
+```csharp
+public void Deconstruct(out OciLayerDescriptor Layer, out DiffId DiffId, out ChainId ChainId, out bool Reused)
+```
+
+#### Equals(object?)
+
+```csharp
+public override bool Equals(object? obj)
+```
+
+#### Equals(OciCommitResult?)
+
+```csharp
+public bool Equals(OciCommitResult? other)
+```
+
+#### GetHashCode()
+
+```csharp
+public override int GetHashCode()
+```
+
+#### ToString()
+
+```csharp
+public override string ToString()
+```
+
+### Operators
+
+#### operator ==(OciCommitResult?, OciCommitResult?)
+
+```csharp
+public static bool operator ==(OciCommitResult? left, OciCommitResult? right)
+```
+
+#### operator !=(OciCommitResult?, OciCommitResult?)
+
+```csharp
+public static bool operator !=(OciCommitResult? left, OciCommitResult? right)
+```
+
+## Enum OciCompression
+
+The compression of an OCI layer blob.
+
+```csharp
+public enum OciCompression
+```
+
+### Fields
+
+- `Gzip = 2`
+gzip (RFC 1952). Also accepts eStargz blobs as plain gzip.
+
+- `None = 0`
+Not specified; rejected wherever a value is required.
+
+- `Uncompressed = 1`
+A plain tar stream.
+
+- `Zstd = 3`
+zstd (RFC 8878), decoded with the pinned libzstd. Also accepts zstd:chunked blobs as plain zstd.
+
+## Class OciIdShift
+
+Maps layer user and group IDs into a host range: ID <code>n</code> becomes <code>HostBase + n</code>.
+
+```csharp
+public sealed record OciIdShift : IEquatable<OciIdShift>
+```
+
+### Constructors
+
+#### OciIdShift(uint, uint)
+
+Maps layer user and group IDs into a host range: ID <code>n</code> becomes <code>HostBase + n</code>.
+
+```csharp
+public OciIdShift(uint HostBase, uint Count)
+```
+
+### Properties
+
+#### Count
+
+The number of mapped IDs; layer IDs at or above it are rejected (<code>MS-STORAGE-0007</code>).
+
+```csharp
+public uint Count { get; init; }
+```
+
+#### HostBase
+
+The first host ID.
+
+```csharp
+public uint HostBase { get; init; }
+```
+
+### Methods
+
+#### <Clone>$()
+
+```csharp
+public OciIdShift <Clone>$()
+```
+
+#### Deconstruct(out uint, out uint)
+
+```csharp
+public void Deconstruct(out uint HostBase, out uint Count)
+```
+
+#### Equals(object?)
+
+```csharp
+public override bool Equals(object? obj)
+```
+
+#### Equals(OciIdShift?)
+
+```csharp
+public bool Equals(OciIdShift? other)
+```
+
+#### GetHashCode()
+
+```csharp
+public override int GetHashCode()
+```
+
+#### ToString()
+
+```csharp
+public override string ToString()
+```
+
+### Operators
+
+#### operator ==(OciIdShift?, OciIdShift?)
+
+```csharp
+public static bool operator ==(OciIdShift? left, OciIdShift? right)
+```
+
+#### operator !=(OciIdShift?, OciIdShift?)
+
+```csharp
+public static bool operator !=(OciIdShift? left, OciIdShift? right)
+```
+
+## Class OciLayerDescriptor
+
+An OCI layer descriptor. The blob must already be in the store's <xref href="Mauve.Storage.BlobStore" data-throw-if-not-resolved="false"></xref>.
+
+```csharp
+public sealed record OciLayerDescriptor : IEquatable<OciLayerDescriptor>
+```
+
+### Constructors
+
+#### OciLayerDescriptor(string, Digest, long)
+
+An OCI layer descriptor. The blob must already be in the store's <xref href="Mauve.Storage.BlobStore" data-throw-if-not-resolved="false"></xref>.
+
+```csharp
+public OciLayerDescriptor(string MediaType, Digest Digest, long Size)
+```
+
+### Properties
+
+#### DiffId
+
+The uncompressed digest from the image configuration, when known. Supplying it lets
+
+```csharp
+public DiffId? DiffId { get; init; }
+```
+
+#### Digest
+
+The compressed blob digest.
+
+```csharp
+public Digest Digest { get; init; }
+```
+
+#### MediaType
+
+The layer media type (see <xref href="Mauve.Storage.Oci.OciMediaTypes" data-throw-if-not-resolved="false"></xref>).
+
+```csharp
+public string MediaType { get; init; }
+```
+
+#### Size
+
+The compressed blob size in bytes.
+
+```csharp
+public long Size { get; init; }
+```
+
+### Methods
+
+#### <Clone>$()
+
+```csharp
+public OciLayerDescriptor <Clone>$()
+```
+
+#### Deconstruct(out string, out Digest, out long)
+
+```csharp
+public void Deconstruct(out string MediaType, out Digest Digest, out long Size)
+```
+
+#### Equals(object?)
+
+```csharp
+public override bool Equals(object? obj)
+```
+
+#### Equals(OciLayerDescriptor?)
+
+```csharp
+public bool Equals(OciLayerDescriptor? other)
+```
+
+#### GetHashCode()
+
+```csharp
+public override int GetHashCode()
+```
+
+#### ToString()
+
+```csharp
+public override string ToString()
+```
+
+### Operators
+
+#### operator ==(OciLayerDescriptor?, OciLayerDescriptor?)
+
+```csharp
+public static bool operator ==(OciLayerDescriptor? left, OciLayerDescriptor? right)
+```
+
+#### operator !=(OciLayerDescriptor?, OciLayerDescriptor?)
+
+```csharp
+public static bool operator !=(OciLayerDescriptor? left, OciLayerDescriptor? right)
+```
+
+## Class OciLayerLimits
+
+Resource limits applied while unpacking one layer.
+
+```csharp
+public sealed record OciLayerLimits : IEquatable<OciLayerLimits>
+```
+
+### Constructors
+
+#### OciLayerLimits(long, long, long, int, int)
+
+Resource limits applied while unpacking one layer.
+
+```csharp
+public OciLayerLimits(long MaximumCompressedBytes, long MaximumExpandedBytes, long MaximumFileBytes, int MaximumEntries, int MaximumPathCharacters)
+```
+
+### Properties
+
+#### Default
+
+2 GiB compressed, 8 GiB expanded, 2 GiB per file, one million entries, 4096-character paths.
+
+```csharp
+public static OciLayerLimits Default { get; }
+```
+
+#### MaximumCompressedBytes
+
+Maximum blob size.
+
+```csharp
+public long MaximumCompressedBytes { get; init; }
+```
+
+#### MaximumEntries
+
+Maximum tar entries.
+
+```csharp
+public int MaximumEntries { get; init; }
+```
+
+#### MaximumExpandedBytes
+
+Maximum decompressed tar stream size.
+
+```csharp
+public long MaximumExpandedBytes { get; init; }
+```
+
+#### MaximumFileBytes
+
+Maximum size of one regular file.
+
+```csharp
+public long MaximumFileBytes { get; init; }
+```
+
+#### MaximumPathCharacters
+
+Maximum entry path and link target length.
+
+```csharp
+public int MaximumPathCharacters { get; init; }
+```
+
+### Methods
+
+#### <Clone>$()
+
+```csharp
+public OciLayerLimits <Clone>$()
+```
+
+#### Deconstruct(out long, out long, out long, out int, out int)
+
+```csharp
+public void Deconstruct(out long MaximumCompressedBytes, out long MaximumExpandedBytes, out long MaximumFileBytes, out int MaximumEntries, out int MaximumPathCharacters)
+```
+
+#### Equals(object?)
+
+```csharp
+public override bool Equals(object? obj)
+```
+
+#### Equals(OciLayerLimits?)
+
+```csharp
+public bool Equals(OciLayerLimits? other)
+```
+
+#### GetHashCode()
+
+```csharp
+public override int GetHashCode()
+```
+
+#### ToString()
+
+```csharp
+public override string ToString()
+```
+
+#### Validate()
+
+Throws when a limit is not positive or the file limit exceeds the expanded limit.
+
+```csharp
+public void Validate()
+```
+
+### Operators
+
+#### operator ==(OciLayerLimits?, OciLayerLimits?)
+
+```csharp
+public static bool operator ==(OciLayerLimits? left, OciLayerLimits? right)
+```
+
+#### operator !=(OciLayerLimits?, OciLayerLimits?)
+
+```csharp
+public static bool operator !=(OciLayerLimits? left, OciLayerLimits? right)
+```
+
+## Class OciLayerStore
+
+OCI layers on top of a <xref href="Mauve.Storage.StorageStore" data-throw-if-not-resolved="false"></xref>: unpacks layer blobs into committed snapshots shared
+
+```csharp
+public sealed class OciLayerStore
+```
+
+### Remarks
+
+<p>Typical use:</p>
+
+### Constructors
+
+#### OciLayerStore(StorageStore)
+
+Creates a layer store over <code class="paramref">store</code>; it does not own the store.
+
+```csharp
+public OciLayerStore(StorageStore store)
+```
+
+### Properties
+
+#### Store
+
+The underlying store.
+
+```csharp
+public StorageStore Store { get; }
+```
+
+### Methods
+
+#### CommitAsync(ActiveSnapshot, OciCommitOptions?, Lease, CancellationToken)
+
+Emits the changes of <code class="paramref">container</code> as an OCI layer blob (added to <code class="paramref">lease</code>)
+
+```csharp
+public ValueTask<OciCommitResult> CommitAsync(ActiveSnapshot container, OciCommitOptions? options, Lease lease, CancellationToken cancellationToken = default)
+```
+
+#### CreateContainerAsync(SnapshotKey, ChainId?, PrepareOptions?, Lease, CancellationToken)
+
+Prepares a writable container snapshot <code class="paramref">key</code> on top of chain <code class="paramref">parent</code>
+
+```csharp
+public ValueTask<ActiveSnapshot> CreateContainerAsync(SnapshotKey key, ChainId? parent, PrepareOptions? options, Lease lease, CancellationToken cancellationToken = default)
+```
+
+#### ExportDiffAsync(SnapshotKey, Stream, OciCommitOptions?, CancellationToken)
+
+Writes the changes of active or committed snapshot <code class="paramref">key</code> relative to its parent to
+
+```csharp
+public ValueTask<OciLayerDescriptor> ExportDiffAsync(SnapshotKey key, Stream destination, OciCommitOptions? options, CancellationToken cancellationToken = default)
+```
+
+#### UnpackAsync(IReadOnlyList<OciLayerDescriptor>, OciUnpackOptions?, Lease, CancellationToken)
+
+Ensures a committed snapshot exists for every prefix of <code class="paramref">layers</code> (base layer first),
+
+```csharp
+public ValueTask<UnpackedImage> UnpackAsync(IReadOnlyList<OciLayerDescriptor> layers, OciUnpackOptions? options, Lease lease, CancellationToken cancellationToken = default)
+```
+
+## Enum OciMaterialization
+
+When layer content is materialized.
+
+```csharp
+public enum OciMaterialization
+```
+
+### Fields
+
+- `Eager = 1`
+Unpack every layer completely before returning.
+
+- `Lazy = 2`
+Fetch file content on first access through an <xref href="Mauve.Storage.Oci.IBlobRangeSource" data-throw-if-not-resolved="false"></xref> (eStargz, SOCI).
+
+- `None = 0`
+Not specified; rejected wherever a value is required.
+
+## Class OciMediaTypes
+
+OCI and Docker layer media types understood by <xref href="Mauve.Storage.Oci.OciLayerStore" data-throw-if-not-resolved="false"></xref>.
+
+```csharp
+public static class OciMediaTypes
+```
+
+### Fields
+
+#### DockerForeignLayerGzip
+
+A Docker foreign layer (gzip).
+
+```csharp
+public const string DockerForeignLayerGzip = "application/vnd.docker.image.rootfs.foreign.diff.tar.gzip"
+```
+
+#### DockerLayerGzip
+
+A Docker image manifest v2 schema 2 layer (gzip).
+
+```csharp
+public const string DockerLayerGzip = "application/vnd.docker.image.rootfs.diff.tar.gzip"
+```
+
+#### Layer
+
+An uncompressed OCI layer.
+
+```csharp
+public const string Layer = "application/vnd.oci.image.layer.v1.tar"
+```
+
+#### LayerGzip
+
+A gzip-compressed OCI layer.
+
+```csharp
+public const string LayerGzip = "application/vnd.oci.image.layer.v1.tar+gzip"
+```
+
+#### LayerZstd
+
+A zstd-compressed OCI layer.
+
+```csharp
+public const string LayerZstd = "application/vnd.oci.image.layer.v1.tar+zstd"
+```
+
+#### NondistributableLayer
+
+A deprecated uncompressed non-distributable OCI layer.
+
+```csharp
+public const string NondistributableLayer = "application/vnd.oci.image.layer.nondistributable.v1.tar"
+```
+
+#### NondistributableLayerGzip
+
+A deprecated gzip-compressed non-distributable OCI layer.
+
+```csharp
+public const string NondistributableLayerGzip = "application/vnd.oci.image.layer.nondistributable.v1.tar+gzip"
+```
+
+#### NondistributableLayerZstd
+
+A deprecated zstd-compressed non-distributable OCI layer.
+
+```csharp
+public const string NondistributableLayerZstd = "application/vnd.oci.image.layer.nondistributable.v1.tar+zstd"
+```
+
+### Methods
+
+#### ForCompression(OciCompression)
+
+Returns the OCI layer media type for <code class="paramref">compression</code>.
+
+```csharp
+public static string ForCompression(OciCompression compression)
+```
+
+#### TryGetCompression(string?, out OciCompression)
+
+Returns the compression of a supported layer media type.
+
+```csharp
+public static bool TryGetCompression(string? mediaType, out OciCompression compression)
+```
+
+## Enum OciSymlinkPolicy
+
+How symbolic link targets are stored.
+
+```csharp
+public enum OciSymlinkPolicy
+```
+
+### Fields
+
+- `Contain = 2`
+Rewrite absolute targets as relative ones anchored at the layer root and reject targets whose
+
+- `None = 0`
+Not specified; rejected wherever a value is required.
+
+- `Verbatim = 1`
+Store targets verbatim (OCI fidelity). Containment is the job of the consumer's path resolution.
+
+## Class OciUnpackOptions
+
+Options for <xref href="Mauve.Storage.Oci.OciLayerStore.UnpackAsync(System.Collections.Generic.IReadOnlyList%7bMauve.Storage.Oci.OciLayerDescriptor%7d%2cMauve.Storage.Oci.OciUnpackOptions%2cMauve.Storage.Lease%2cSystem.Threading.CancellationToken)" data-throw-if-not-resolved="false"></xref>.
+
+```csharp
+public sealed record OciUnpackOptions : IEquatable<OciUnpackOptions>
+```
+
+### Constructors
+
+#### OciUnpackOptions()
+
+```csharp
+public OciUnpackOptions()
+```
+
+### Properties
+
+#### Default
+
+<xref href="Mauve.Storage.Oci.OciUnpackPolicy.FullOci" data-throw-if-not-resolved="false"></xref>, eager, with diff ID verification.
+
+```csharp
+public static OciUnpackOptions Default { get; }
+```
+
+#### Materialization
+
+Materialization mode. Defaults to <xref href="Mauve.Storage.Oci.OciMaterialization.Eager" data-throw-if-not-resolved="false"></xref>.
+
+```csharp
+public OciMaterialization Materialization { get; init; }
+```
+
+#### Policy
+
+The unpack policy. Defaults to <xref href="Mauve.Storage.Oci.OciUnpackPolicy.FullOci" data-throw-if-not-resolved="false"></xref>.
+
+```csharp
+public OciUnpackPolicy Policy { get; init; }
+```
+
+#### RangeSource
+
+The range source for <xref href="Mauve.Storage.Oci.OciMaterialization.Lazy" data-throw-if-not-resolved="false"></xref> (PLANNED).
+
+```csharp
+public IBlobRangeSource? RangeSource { get; init; }
+```
+
+#### VerifyDiffId
+
+Verify supplied <xref href="Mauve.Storage.Oci.OciLayerDescriptor.DiffId" data-throw-if-not-resolved="false"></xref> values (<code>MS-STORAGE-0003</code> on mismatch). Defaults to <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">true</a>.
+
+```csharp
+public bool VerifyDiffId { get; init; }
+```
+
+### Methods
+
+#### <Clone>$()
+
+```csharp
+public OciUnpackOptions <Clone>$()
+```
+
+#### Equals(object?)
+
+```csharp
+public override bool Equals(object? obj)
+```
+
+#### Equals(OciUnpackOptions?)
+
+```csharp
+public bool Equals(OciUnpackOptions? other)
+```
+
+#### GetHashCode()
+
+```csharp
+public override int GetHashCode()
+```
+
+#### ToString()
+
+```csharp
+public override string ToString()
+```
+
+### Operators
+
+#### operator ==(OciUnpackOptions?, OciUnpackOptions?)
+
+```csharp
+public static bool operator ==(OciUnpackOptions? left, OciUnpackOptions? right)
+```
+
+#### operator !=(OciUnpackOptions?, OciUnpackOptions?)
+
+```csharp
+public static bool operator !=(OciUnpackOptions? left, OciUnpackOptions? right)
+```
+
+## Class OciUnpackPolicy
+
+How an OCI layer tar stream is applied to a snapshot.
+
+```csharp
+public sealed record OciUnpackPolicy : IEquatable<OciUnpackPolicy>
+```
+
+### Constructors
+
+#### OciUnpackPolicy()
+
+```csharp
+public OciUnpackPolicy()
+```
+
+### Properties
+
+#### AllowDeviceNodes
+
+Allow character and block devices; otherwise they are rejected (<code>MS-STORAGE-0007</code>).
+
+```csharp
+public bool AllowDeviceNodes { get; init; }
+```
+
+#### AllowFifos
+
+Allow named pipes; otherwise they are rejected (<code>MS-STORAGE-0007</code>).
+
+```csharp
+public bool AllowFifos { get; init; }
+```
+
+#### AllowedExtendedAttributes
+
+Allowed extended attribute names; an entry ending in <code>.</code> is a prefix. <code>*.overlay.*</code> is never allowed.
+
+```csharp
+public IReadOnlyList<string> AllowedExtendedAttributes { get; init; }
+```
+
+#### DropDisallowedExtendedAttributes
+
+Drop (and log <code>MS-STORAGE-0012</code>) rather than reject disallowed extended attributes.
+
+```csharp
+public bool DropDisallowedExtendedAttributes { get; init; }
+```
+
+#### ForceOwnerAccess
+
+Force owner read/write on files and read/write/search on directories.
+
+```csharp
+public bool ForceOwnerAccess { get; init; }
+```
+
+#### FullOci
+
+Full OCI fidelity (the default): ownership, set-ID bits, devices, FIFOs, <code>security.capability</code>
+
+```csharp
+public static OciUnpackPolicy FullOci { get; }
+```
+
+#### FullOciRootless
+
+<xref href="Mauve.Storage.Oci.OciUnpackPolicy.FullOci" data-throw-if-not-resolved="false"></xref> for rootless stores: ownership is squashed and device nodes are rejected.
+
+```csharp
+public static OciUnpackPolicy FullOciRootless { get; }
+```
+
+#### HardLinksToRegularFilesOnly
+
+Reject hard links whose target is not an existing regular file.
+
+```csharp
+public bool HardLinksToRegularFilesOnly { get; init; }
+```
+
+#### IdShift
+
+An optional ID shift applied with <xref href="Mauve.Storage.OwnershipMode.Preserve" data-throw-if-not-resolved="false"></xref>.
+
+```csharp
+public OciIdShift? IdShift { get; init; }
+```
+
+#### Limits
+
+Resource limits. Defaults to <xref href="Mauve.Storage.Oci.OciLayerLimits.Default" data-throw-if-not-resolved="false"></xref>.
+
+```csharp
+public OciLayerLimits Limits { get; init; }
+```
+
+#### ModeMask
+
+Permission bits kept from the tar header (<code>07777</code> keeps everything including set-ID and sticky).
+
+```csharp
+public uint ModeMask { get; init; }
+```
+
+#### Ownership
+
+Ownership handling. Single-ID rootless stores require <xref href="Mauve.Storage.OwnershipMode.Squash" data-throw-if-not-resolved="false"></xref>.
+
+```csharp
+public OwnershipMode Ownership { get; init; }
+```
+
+#### ParentSymlinks
+
+Parent symbolic link handling. Defaults to <xref href="Mauve.Storage.ParentSymlinkPolicy.ResolveInRoot" data-throw-if-not-resolved="false"></xref>.
+
+```csharp
+public ParentSymlinkPolicy ParentSymlinks { get; init; }
+```
+
+#### RejectUnsafeNames
+
+Reject names that are absolute or contain <code>:</code> or <code></code>; otherwise a leading <code>/</code> is stripped.
+
+```csharp
+public bool RejectUnsafeNames { get; init; }
+```
+
+#### Strict
+
+A conservative profile for untrusted images: squashed ownership, no group/other write or set-ID
+
+```csharp
+public static OciUnpackPolicy Strict { get; }
+```
+
+#### Symlinks
+
+Symbolic link target handling. Defaults to <xref href="Mauve.Storage.Oci.OciSymlinkPolicy.Verbatim" data-throw-if-not-resolved="false"></xref>.
+
+```csharp
+public OciSymlinkPolicy Symlinks { get; init; }
+```
+
+### Methods
+
+#### <Clone>$()
+
+```csharp
+public OciUnpackPolicy <Clone>$()
+```
+
+#### Equals(object?)
+
+```csharp
+public override bool Equals(object? obj)
+```
+
+#### Equals(OciUnpackPolicy?)
+
+```csharp
+public bool Equals(OciUnpackPolicy? other)
+```
+
+#### GetHashCode()
+
+```csharp
+public override int GetHashCode()
+```
+
+#### ToString()
+
+```csharp
+public override string ToString()
+```
+
+### Operators
+
+#### operator ==(OciUnpackPolicy?, OciUnpackPolicy?)
+
+```csharp
+public static bool operator ==(OciUnpackPolicy? left, OciUnpackPolicy? right)
+```
+
+#### operator !=(OciUnpackPolicy?, OciUnpackPolicy?)
+
+```csharp
+public static bool operator !=(OciUnpackPolicy? left, OciUnpackPolicy? right)
+```
+
+## Class UnpackedImage
+
+The result of <xref href="Mauve.Storage.Oci.OciLayerStore.UnpackAsync(System.Collections.Generic.IReadOnlyList%7bMauve.Storage.Oci.OciLayerDescriptor%7d%2cMauve.Storage.Oci.OciUnpackOptions%2cMauve.Storage.Lease%2cSystem.Threading.CancellationToken)" data-throw-if-not-resolved="false"></xref>; every chain snapshot is protected by the caller's lease.
+
+```csharp
+public sealed record UnpackedImage : IEquatable<UnpackedImage>
+```
+
+### Constructors
+
+#### UnpackedImage(ChainId, IReadOnlyList<UnpackedLayer>)
+
+The result of <xref href="Mauve.Storage.Oci.OciLayerStore.UnpackAsync(System.Collections.Generic.IReadOnlyList%7bMauve.Storage.Oci.OciLayerDescriptor%7d%2cMauve.Storage.Oci.OciUnpackOptions%2cMauve.Storage.Lease%2cSystem.Threading.CancellationToken)" data-throw-if-not-resolved="false"></xref>; every chain snapshot is protected by the caller's lease.
+
+```csharp
+public UnpackedImage(ChainId ChainId, IReadOnlyList<UnpackedLayer> Layers)
+```
+
+### Properties
+
+#### ChainId
+
+The chain ID of the whole stack.
+
+```csharp
+public ChainId ChainId { get; init; }
+```
+
+#### Layers
+
+Per-layer results in order.
+
+```csharp
+public IReadOnlyList<UnpackedLayer> Layers { get; init; }
+```
+
+#### SnapshotKey
+
+The committed snapshot holding the top of the stack; pass it as a container parent.
+
+```csharp
+public SnapshotKey SnapshotKey { get; }
+```
+
+### Methods
+
+#### <Clone>$()
+
+```csharp
+public UnpackedImage <Clone>$()
+```
+
+#### Deconstruct(out ChainId, out IReadOnlyList<UnpackedLayer>)
+
+```csharp
+public void Deconstruct(out ChainId ChainId, out IReadOnlyList<UnpackedLayer> Layers)
+```
+
+#### Equals(object?)
+
+```csharp
+public override bool Equals(object? obj)
+```
+
+#### Equals(UnpackedImage?)
+
+```csharp
+public bool Equals(UnpackedImage? other)
+```
+
+#### GetHashCode()
+
+```csharp
+public override int GetHashCode()
+```
+
+#### ToString()
+
+```csharp
+public override string ToString()
+```
+
+### Operators
+
+#### operator ==(UnpackedImage?, UnpackedImage?)
+
+```csharp
+public static bool operator ==(UnpackedImage? left, UnpackedImage? right)
+```
+
+#### operator !=(UnpackedImage?, UnpackedImage?)
+
+```csharp
+public static bool operator !=(UnpackedImage? left, UnpackedImage? right)
+```
+
+## Class UnpackedLayer
+
+One layer of an <xref href="Mauve.Storage.Oci.UnpackedImage" data-throw-if-not-resolved="false"></xref>.
+
+```csharp
+public sealed record UnpackedLayer : IEquatable<UnpackedLayer>
+```
+
+### Constructors
+
+#### UnpackedLayer(OciLayerDescriptor, DiffId, ChainId, bool)
+
+One layer of an <xref href="Mauve.Storage.Oci.UnpackedImage" data-throw-if-not-resolved="false"></xref>.
+
+```csharp
+public UnpackedLayer(OciLayerDescriptor Descriptor, DiffId DiffId, ChainId ChainId, bool Reused)
+```
+
+### Properties
+
+#### ChainId
+
+The chain ID of the stack up to and including this layer.
+
+```csharp
+public ChainId ChainId { get; init; }
+```
+
+#### Descriptor
+
+The layer descriptor.
+
+```csharp
+public OciLayerDescriptor Descriptor { get; init; }
+```
+
+#### DiffId
+
+The verified or computed diff ID.
+
+```csharp
+public DiffId DiffId { get; init; }
+```
+
+#### Reused
+
+Whether an existing committed snapshot was reused instead of unpacking.
+
+```csharp
+public bool Reused { get; init; }
+```
+
+### Methods
+
+#### <Clone>$()
+
+```csharp
+public UnpackedLayer <Clone>$()
+```
+
+#### Deconstruct(out OciLayerDescriptor, out DiffId, out ChainId, out bool)
+
+```csharp
+public void Deconstruct(out OciLayerDescriptor Descriptor, out DiffId DiffId, out ChainId ChainId, out bool Reused)
+```
+
+#### Equals(object?)
+
+```csharp
+public override bool Equals(object? obj)
+```
+
+#### Equals(UnpackedLayer?)
+
+```csharp
+public bool Equals(UnpackedLayer? other)
+```
+
+#### GetHashCode()
+
+```csharp
+public override int GetHashCode()
+```
+
+#### ToString()
+
+```csharp
+public override string ToString()
+```
+
+### Operators
+
+#### operator ==(UnpackedLayer?, UnpackedLayer?)
+
+```csharp
+public static bool operator ==(UnpackedLayer? left, UnpackedLayer? right)
+```
+
+#### operator !=(UnpackedLayer?, UnpackedLayer?)
+
+```csharp
+public static bool operator !=(UnpackedLayer? left, UnpackedLayer? right)
+```
+
+## Class OverlayBackend
+
+The overlayfs storage backend. Each snapshot stores only its own changes (a delta tree with
+
+```csharp
+public static class OverlayBackend
+```
+
+### Remarks
+
+<p>
+
+### Properties
+
+#### Factory
+
+The factory to add to <xref href="Mauve.Storage.StorageStoreOptions.BackendFactories" data-throw-if-not-resolved="false"></xref>.
+
+```csharp
+public static StorageBackendFactory Factory { get; }
+```
+
+## Enum OwnershipMode
+
+How a <xref href="Mauve.Storage.SnapshotWriter" data-throw-if-not-resolved="false"></xref> applies entry ownership.
+
+```csharp
+public enum OwnershipMode
+```
+
+### Fields
+
+- `None = 0`
+Not specified; rejected wherever a value is required.
+
+- `Preserve = 1`
+Apply the entry's user and group IDs. Requires <xref href="Mauve.Storage.StorageIdentity.Root" data-throw-if-not-resolved="false"></xref>.
+
+- `Squash = 2`
+Ignore entry ownership; every entry is owned by the writing user. Required for rootless stores.
+
+## Enum ParentSymlinkPolicy
+
+How a <xref href="Mauve.Storage.SnapshotWriter" data-throw-if-not-resolved="false"></xref> treats symbolic links in the parent components of an entry path.
+
+```csharp
+public enum ParentSymlinkPolicy
+```
+
+### Fields
+
+- `None = 0`
+Not specified; rejected wherever a value is required.
+
+- `Reject = 2`
+Reject the entry with <code>MS-STORAGE-0007</code>.
+
+- `ResolveInRoot = 1`
+Resolve them inside the snapshot root (absolute targets and <code>..</code> never escape the root).
+
+## Class PinnedSnapshotMountPlan
+
+An active-snapshot or committed-view mount plan with owned directory handles. The snapshot and
+
+```csharp
+public sealed class PinnedSnapshotMountPlan : IDisposable
+```
+
+### Properties
+
+#### Options
+
+Mount restrictions without exposing pathname-based mount inputs.
+
+```csharp
+public SandboxMountOptions Options { get; }
+```
+
+#### Plan
+
+The pathname-based plan, available only when the store was opened by path.
+
+```csharp
+public MountPlan Plan { get; }
+```
+
+### Methods
+
+#### ApplyTo(SandboxBuilder)
+
+Configures a sandbox root using the pinned snapshot directories.
+
+```csharp
+public void ApplyTo(SandboxBuilder builder)
+```
+
+#### Dispose()
+
+```csharp
+public void Dispose()
+```
+
+#### ToSandboxMount(string)
+
+Creates a sandbox mount using the pinned snapshot directories.
+
+```csharp
+public SandboxMount ToSandboxMount(string target)
+```
+
+## Class PrepareOptions
+
+Options for <xref href="Mauve.Storage.SnapshotStore.PrepareAsync(Mauve.Storage.SnapshotKey%2cSystem.Nullable%7bMauve.Storage.SnapshotKey%7d%2cMauve.Storage.PrepareOptions%2cMauve.Storage.Lease%2cSystem.Threading.CancellationToken)" data-throw-if-not-resolved="false"></xref>.
+
+```csharp
+public sealed record PrepareOptions : IEquatable<PrepareOptions>
+```
+
+### Constructors
+
+#### PrepareOptions()
+
+```csharp
+public PrepareOptions()
+```
+
+### Properties
+
+#### Default
+
+Default options: no quota.
+
+```csharp
+public static PrepareOptions Default { get; }
+```
+
+#### QuotaBytes
+
+Maximum bytes the snapshot may write; <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for none. Fails closed when unsupported.
+
+```csharp
+public long? QuotaBytes { get; init; }
+```
+
+### Methods
+
+#### <Clone>$()
+
+```csharp
+public PrepareOptions <Clone>$()
+```
+
+#### Equals(object?)
+
+```csharp
+public override bool Equals(object? obj)
+```
+
+#### Equals(PrepareOptions?)
+
+```csharp
+public bool Equals(PrepareOptions? other)
+```
+
+#### GetHashCode()
+
+```csharp
+public override int GetHashCode()
+```
+
+#### ToString()
+
+```csharp
+public override string ToString()
+```
+
+### Operators
+
+#### operator ==(PrepareOptions?, PrepareOptions?)
+
+```csharp
+public static bool operator ==(PrepareOptions? left, PrepareOptions? right)
+```
+
+#### operator !=(PrepareOptions?, PrepareOptions?)
+
+```csharp
+public static bool operator !=(PrepareOptions? left, PrepareOptions? right)
+```
+
+## Class ReferenceInfo
+
+A named reference.
+
+```csharp
+public sealed record ReferenceInfo : IEquatable<ReferenceInfo>
+```
+
+### Constructors
+
+#### ReferenceInfo(ReferenceName, ReferenceTarget)
+
+A named reference.
+
+```csharp
+public ReferenceInfo(ReferenceName Name, ReferenceTarget Target)
+```
+
+### Properties
+
+#### Name
+
+The reference name.
+
+```csharp
+public ReferenceName Name { get; init; }
+```
+
+#### Target
+
+The referenced snapshot or blob.
+
+```csharp
+public ReferenceTarget Target { get; init; }
+```
+
+### Methods
+
+#### <Clone>$()
+
+```csharp
+public ReferenceInfo <Clone>$()
+```
+
+#### Deconstruct(out ReferenceName, out ReferenceTarget)
+
+```csharp
+public void Deconstruct(out ReferenceName Name, out ReferenceTarget Target)
+```
+
+#### Equals(object?)
+
+```csharp
+public override bool Equals(object? obj)
+```
+
+#### Equals(ReferenceInfo?)
+
+```csharp
+public bool Equals(ReferenceInfo? other)
+```
+
+#### GetHashCode()
+
+```csharp
+public override int GetHashCode()
+```
+
+#### ToString()
+
+```csharp
+public override string ToString()
+```
+
+### Operators
+
+#### operator ==(ReferenceInfo?, ReferenceInfo?)
+
+```csharp
+public static bool operator ==(ReferenceInfo? left, ReferenceInfo? right)
+```
+
+#### operator !=(ReferenceInfo?, ReferenceInfo?)
+
+```csharp
+public static bool operator !=(ReferenceInfo? left, ReferenceInfo? right)
+```
+
+## Struct ReferenceName
+
+A validated reference (GC root) name, using the same grammar as <xref href="Mauve.Storage.SnapshotKey" data-throw-if-not-resolved="false"></xref>,
+
+```csharp
+public readonly struct ReferenceName : IEquatable<ReferenceName>
+```
+
+### Properties
+
+#### Value
+
+The name text.
+
+```csharp
+public string Value { get; }
+```
+
+### Methods
+
+#### Create(string)
+
+Creates a validated name.
+
+```csharp
+public static ReferenceName Create(string value)
+```
+
+#### Equals(object)
+
+```csharp
+public override bool Equals(object obj)
+```
+
+#### Equals(ReferenceName)
+
+```csharp
+public bool Equals(ReferenceName other)
+```
+
+#### GetHashCode()
+
+```csharp
+public override int GetHashCode()
+```
+
+#### ToString()
+
+```csharp
+public override string ToString()
+```
+
+#### TryCreate(string?, out ReferenceName)
+
+Tries to create a validated name.
+
+```csharp
+public static bool TryCreate(string? value, out ReferenceName name)
+```
+
+### Operators
+
+#### operator ==(ReferenceName, ReferenceName)
+
+```csharp
+public static bool operator ==(ReferenceName left, ReferenceName right)
+```
+
+#### operator !=(ReferenceName, ReferenceName)
+
+```csharp
+public static bool operator !=(ReferenceName left, ReferenceName right)
+```
+
+## Class ReferenceStore
+
+Named garbage-collection roots (for example <code>fleet/generation/42</code> to a container snapshot).
+
+```csharp
+public sealed class ReferenceStore
+```
+
+### Methods
+
+#### GetAsync(ReferenceName, CancellationToken)
+
+Returns the target of <code class="paramref">name</code>, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> when absent.
+
+```csharp
+public ValueTask<ReferenceTarget?> GetAsync(ReferenceName name, CancellationToken cancellationToken = default)
+```
+
+#### ListAsync(string?, CancellationToken)
+
+Lists references whose names start with <code class="paramref">prefix</code> (ordinal).
+
+```csharp
+public IAsyncEnumerable<ReferenceInfo> ListAsync(string? prefix = null, CancellationToken cancellationToken = default)
+```
+
+#### RemoveAsync(ReferenceName, CancellationToken)
+
+Removes <code class="paramref">name</code>; returns <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">false</a> when it did not exist.
+
+```csharp
+public ValueTask<bool> RemoveAsync(ReferenceName name, CancellationToken cancellationToken = default)
+```
+
+#### SetAsync(ReferenceName, SnapshotKey, CancellationToken)
+
+Creates or replaces <code class="paramref">name</code> to point at an existing snapshot.
+
+```csharp
+public ValueTask SetAsync(ReferenceName name, SnapshotKey key, CancellationToken cancellationToken = default)
+```
+
+#### SetAsync(ReferenceName, Digest, CancellationToken)
+
+Creates or replaces <code class="paramref">name</code> to point at an existing blob.
+
+```csharp
+public ValueTask SetAsync(ReferenceName name, Digest digest, CancellationToken cancellationToken = default)
+```
+
+## Struct ReferenceTarget
+
+The target of a reference: exactly one of a snapshot key or a blob digest.
+
+```csharp
+public readonly struct ReferenceTarget : IEquatable<ReferenceTarget>
+```
+
+### Properties
+
+#### Blob
+
+The referenced blob, if this is a blob reference.
+
+```csharp
+public Digest? Blob { get; }
+```
+
+#### Snapshot
+
+The referenced snapshot, if this is a snapshot reference.
+
+```csharp
+public SnapshotKey? Snapshot { get; }
+```
+
+### Methods
+
+#### Equals(object)
+
+```csharp
+public override bool Equals(object obj)
+```
+
+#### Equals(ReferenceTarget)
+
+```csharp
+public bool Equals(ReferenceTarget other)
+```
+
+#### ForBlob(Digest)
+
+Creates a blob target.
+
+```csharp
+public static ReferenceTarget ForBlob(Digest digest)
+```
+
+#### ForSnapshot(SnapshotKey)
+
+Creates a snapshot target.
+
+```csharp
+public static ReferenceTarget ForSnapshot(SnapshotKey key)
+```
+
+#### GetHashCode()
+
+```csharp
+public override int GetHashCode()
+```
+
+#### ToString()
+
+```csharp
+public override string ToString()
+```
+
+### Operators
+
+#### operator ==(ReferenceTarget, ReferenceTarget)
+
+```csharp
+public static bool operator ==(ReferenceTarget left, ReferenceTarget right)
+```
+
+#### operator !=(ReferenceTarget, ReferenceTarget)
+
+```csharp
+public static bool operator !=(ReferenceTarget left, ReferenceTarget right)
+```
+
+## Class ReflinkBackend
+
+The reflink storage backend. Each snapshot holds a complete tree; children are created by
+
+```csharp
+public static class ReflinkBackend
+```
+
+### Remarks
+
+<p>
+
+### Properties
+
+#### Factory
+
+The factory to add to <xref href="Mauve.Storage.StorageStoreOptions.BackendFactories" data-throw-if-not-resolved="false"></xref>.
+
+```csharp
+public static StorageBackendFactory Factory { get; }
+```
+
+## Class SnapshotChange
+
+One change between a snapshot and its parent.
+
+```csharp
+public sealed record SnapshotChange : IEquatable<SnapshotChange>
+```
+
+### Constructors
+
+#### SnapshotChange(SnapshotChangeKind, string, SnapshotEntryType, FileMetadata?, long, string?, uint, uint)
+
+One change between a snapshot and its parent.
+
+```csharp
+public SnapshotChange(SnapshotChangeKind Kind, string Path, SnapshotEntryType Type, FileMetadata? Metadata, long Size, string? LinkTarget, uint DeviceMajor, uint DeviceMinor)
+```
+
+### Properties
+
+#### DeviceMajor
+
+Device major number.
+
+```csharp
+public uint DeviceMajor { get; init; }
+```
+
+#### DeviceMinor
+
+Device minor number.
+
+```csharp
+public uint DeviceMinor { get; init; }
+```
+
+#### Kind
+
+The change kind.
+
+```csharp
+public SnapshotChangeKind Kind { get; init; }
+```
+
+#### LinkTarget
+
+The symbolic link target or the hard link's first path.
+
+```csharp
+public string? LinkTarget { get; init; }
+```
+
+#### Metadata
+
+Entry metadata for upserts.
+
+```csharp
+public FileMetadata? Metadata { get; init; }
+```
+
+#### Path
+
+The relative path (empty for the root).
+
+```csharp
+public string Path { get; init; }
+```
+
+#### Size
+
+Content length for regular files.
+
+```csharp
+public long Size { get; init; }
+```
+
+#### Type
+
+The entry type (<xref href="Mauve.Storage.SnapshotEntryType.Directory" data-throw-if-not-resolved="false"></xref> for <xref href="Mauve.Storage.SnapshotChangeKind.Opaque" data-throw-if-not-resolved="false"></xref>; unspecified for deletions).
+
+```csharp
+public SnapshotEntryType Type { get; init; }
+```
+
+### Methods
+
+#### <Clone>$()
+
+```csharp
+public SnapshotChange <Clone>$()
+```
+
+#### Deconstruct(out SnapshotChangeKind, out string, out SnapshotEntryType, out FileMetadata?, out long, out string?, out uint, out uint)
+
+```csharp
+public void Deconstruct(out SnapshotChangeKind Kind, out string Path, out SnapshotEntryType Type, out FileMetadata? Metadata, out long Size, out string? LinkTarget, out uint DeviceMajor, out uint DeviceMinor)
+```
+
+#### Equals(object?)
+
+```csharp
+public override bool Equals(object? obj)
+```
+
+#### Equals(SnapshotChange?)
+
+```csharp
+public bool Equals(SnapshotChange? other)
+```
+
+#### GetHashCode()
+
+```csharp
+public override int GetHashCode()
+```
+
+#### ToString()
+
+```csharp
+public override string ToString()
+```
+
+### Operators
+
+#### operator ==(SnapshotChange?, SnapshotChange?)
+
+```csharp
+public static bool operator ==(SnapshotChange? left, SnapshotChange? right)
+```
+
+#### operator !=(SnapshotChange?, SnapshotChange?)
+
+```csharp
+public static bool operator !=(SnapshotChange? left, SnapshotChange? right)
+```
+
+## Enum SnapshotChangeKind
+
+The kind of a <xref href="Mauve.Storage.SnapshotChange" data-throw-if-not-resolved="false"></xref>.
+
+```csharp
+public enum SnapshotChangeKind
+```
+
+### Fields
+
+- `Delete = 2`
+The entry was removed (an OCI whiteout).
+
+- `None = 0`
+Not specified; rejected wherever a value is required.
+
+- `Opaque = 3`
+The lower contents of the directory are hidden (an OCI opaque marker).
+
+- `Upsert = 1`
+The entry was added or modified; it carries full metadata.
+
+## Class SnapshotDiff
+
+Enumerates the changes a snapshot makes to its parent in deterministic depth-first, ordinal order:
+
+```csharp
+public sealed class SnapshotDiff : IDisposable
+```
+
+### Methods
+
+#### Dispose()
+
+```csharp
+public void Dispose()
+```
+
+#### EnumerateChanges(CancellationToken)
+
+Enumerates the changes.
+
+```csharp
+public IEnumerable<SnapshotChange> EnumerateChanges(CancellationToken cancellationToken = default)
+```
+
+#### OpenContent(SnapshotChange)
+
+Opens the content of a regular-file <xref href="Mauve.Storage.SnapshotChangeKind.Upsert" data-throw-if-not-resolved="false"></xref> change.
+
+```csharp
+public Stream OpenContent(SnapshotChange change)
+```
+
+## Enum SnapshotEntryType
+
+The type of a changed entry.
+
+```csharp
+public enum SnapshotEntryType
+```
+
+### Fields
+
+- `BlockDevice = 6`
+A block device.
+
+- `CharacterDevice = 5`
+A character device.
+
+- `Directory = 1`
+A directory.
+
+- `Fifo = 7`
+A named pipe.
+
+- `HardLink = 4`
+A hard link to the earlier change at <xref href="Mauve.Storage.SnapshotChange.LinkTarget" data-throw-if-not-resolved="false"></xref>.
+
+- `None = 0`
+Not specified; rejected wherever a value is required.
+
+- `RegularFile = 2`
+A regular file.
+
+- `Symlink = 3`
+A symbolic link; <xref href="Mauve.Storage.SnapshotChange.LinkTarget" data-throw-if-not-resolved="false"></xref> holds the target.
+
+## Class SnapshotInfo
+
+Snapshot metadata.
+
+```csharp
+public sealed record SnapshotInfo : IEquatable<SnapshotInfo>
+```
+
+### Constructors
+
+#### SnapshotInfo(SnapshotKey, SnapshotKind, SnapshotKey?, DateTimeOffset, long?)
+
+Snapshot metadata.
+
+```csharp
+public SnapshotInfo(SnapshotKey Key, SnapshotKind Kind, SnapshotKey? Parent, DateTimeOffset LastUsed, long? Size)
+```
+
+### Properties
+
+#### Key
+
+The snapshot key.
+
+```csharp
+public SnapshotKey Key { get; init; }
+```
+
+#### Kind
+
+The lifecycle state.
+
+```csharp
+public SnapshotKind Kind { get; init; }
+```
+
+#### LastUsed
+
+The last time the snapshot was prepared on, viewed, or committed (LRU order).
+
+```csharp
+public DateTimeOffset LastUsed { get; init; }
+```
+
+#### Parent
+
+The committed parent, if any.
+
+```csharp
+public SnapshotKey? Parent { get; init; }
+```
+
+#### Size
+
+Bytes used by the snapshot's own data for committed snapshots; <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> otherwise.
+
+```csharp
+public long? Size { get; init; }
+```
+
+### Methods
+
+#### <Clone>$()
+
+```csharp
+public SnapshotInfo <Clone>$()
+```
+
+#### Deconstruct(out SnapshotKey, out SnapshotKind, out SnapshotKey?, out DateTimeOffset, out long?)
+
+```csharp
+public void Deconstruct(out SnapshotKey Key, out SnapshotKind Kind, out SnapshotKey? Parent, out DateTimeOffset LastUsed, out long? Size)
+```
+
+#### Equals(object?)
+
+```csharp
+public override bool Equals(object? obj)
+```
+
+#### Equals(SnapshotInfo?)
+
+```csharp
+public bool Equals(SnapshotInfo? other)
+```
+
+#### GetHashCode()
+
+```csharp
+public override int GetHashCode()
+```
+
+#### ToString()
+
+```csharp
+public override string ToString()
+```
+
+### Operators
+
+#### operator ==(SnapshotInfo?, SnapshotInfo?)
+
+```csharp
+public static bool operator ==(SnapshotInfo? left, SnapshotInfo? right)
+```
+
+#### operator !=(SnapshotInfo?, SnapshotInfo?)
+
+```csharp
+public static bool operator !=(SnapshotInfo? left, SnapshotInfo? right)
+```
+
+## Struct SnapshotKey
+
+A validated snapshot key. Keys are 1-200 characters of <code>[A-Za-z0-9._:@+=-]</code> separated by
+
+```csharp
+public readonly struct SnapshotKey : IEquatable<SnapshotKey>
+```
+
+### Properties
+
+#### Value
+
+The key text.
+
+```csharp
+public string Value { get; }
+```
+
+### Methods
+
+#### Create(string)
+
+Creates a validated key.
+
+```csharp
+public static SnapshotKey Create(string value)
+```
+
+#### Equals(object)
+
+```csharp
+public override bool Equals(object obj)
+```
+
+#### Equals(SnapshotKey)
+
+```csharp
+public bool Equals(SnapshotKey other)
+```
+
+#### GetHashCode()
+
+```csharp
+public override int GetHashCode()
+```
+
+#### ToString()
+
+```csharp
+public override string ToString()
+```
+
+#### TryCreate(string?, out SnapshotKey)
+
+Tries to create a validated key.
+
+```csharp
+public static bool TryCreate(string? value, out SnapshotKey key)
+```
+
+### Operators
+
+#### operator ==(SnapshotKey, SnapshotKey)
+
+```csharp
+public static bool operator ==(SnapshotKey left, SnapshotKey right)
+```
+
+#### operator !=(SnapshotKey, SnapshotKey)
+
+```csharp
+public static bool operator !=(SnapshotKey left, SnapshotKey right)
+```
+
+## Enum SnapshotKind
+
+The lifecycle state of a snapshot.
+
+```csharp
+public enum SnapshotKind
+```
+
+### Fields
+
+- `Active = 1`
+Writable; created by <xref href="Mauve.Storage.SnapshotStore.PrepareAsync(Mauve.Storage.SnapshotKey%2cSystem.Nullable%7bMauve.Storage.SnapshotKey%7d%2cMauve.Storage.PrepareOptions%2cMauve.Storage.Lease%2cSystem.Threading.CancellationToken)" data-throw-if-not-resolved="false"></xref>.
+
+- `Committed = 2`
+Immutable; created by <xref href="Mauve.Storage.ActiveSnapshot.CommitAsync(Mauve.Storage.SnapshotKey%2cSystem.Threading.CancellationToken)" data-throw-if-not-resolved="false"></xref>.
+
+- `None = 0`
+Not specified; rejected wherever a value is required.
+
+- `View = 3`
+A read-only view of a committed snapshot; created by <xref href="Mauve.Storage.SnapshotStore.ViewAsync(Mauve.Storage.SnapshotKey%2cMauve.Storage.SnapshotKey%2cMauve.Storage.Lease%2cSystem.Threading.CancellationToken)" data-throw-if-not-resolved="false"></xref>.
+
+## Enum SnapshotNodeType
+
+The type of a special file created by <xref href="Mauve.Storage.SnapshotWriter.CreateNode(System.String%2cMauve.Storage.SnapshotNodeType%2cSystem.UInt32%2cSystem.UInt32%2cMauve.Storage.FileMetadata)" data-throw-if-not-resolved="false"></xref>.
+
+```csharp
+public enum SnapshotNodeType
+```
+
+### Fields
+
+- `BlockDevice = 2`
+A block device.
+
+- `CharacterDevice = 1`
+A character device.
+
+- `Fifo = 3`
+A named pipe.
+
+- `None = 0`
+Not specified; rejected wherever a value is required.
+
+## Class SnapshotReadEntry
+
+Metadata of an entry in a committed snapshot.
+
+```csharp
+public sealed record SnapshotReadEntry : IEquatable<SnapshotReadEntry>
+```
+
+### Constructors
+
+#### SnapshotReadEntry(SnapshotEntryType, long, uint, uint, uint, string?)
+
+Metadata of an entry in a committed snapshot.
+
+```csharp
+public SnapshotReadEntry(SnapshotEntryType Type, long Size, uint Mode, uint UserId, uint GroupId, string? LinkTarget)
+```
+
+### Properties
+
+#### GroupId
+
+```csharp
+public uint GroupId { get; init; }
+```
+
+#### LinkTarget
+
+```csharp
+public string? LinkTarget { get; init; }
+```
+
+#### Mode
+
+```csharp
+public uint Mode { get; init; }
+```
+
+#### ModifiedTime
+
+The entry's last-modified time.
+
+```csharp
+public DateTimeOffset ModifiedTime { get; init; }
+```
+
+#### Size
+
+```csharp
+public long Size { get; init; }
+```
+
+#### Type
+
+```csharp
+public SnapshotEntryType Type { get; init; }
+```
+
+#### UserId
+
+```csharp
+public uint UserId { get; init; }
+```
+
+### Methods
+
+#### <Clone>$()
+
+```csharp
+public SnapshotReadEntry <Clone>$()
+```
+
+#### Deconstruct(out SnapshotEntryType, out long, out uint, out uint, out uint, out string?)
+
+```csharp
+public void Deconstruct(out SnapshotEntryType Type, out long Size, out uint Mode, out uint UserId, out uint GroupId, out string? LinkTarget)
+```
+
+#### Equals(object?)
+
+```csharp
+public override bool Equals(object? obj)
+```
+
+#### Equals(SnapshotReadEntry?)
+
+```csharp
+public bool Equals(SnapshotReadEntry? other)
+```
+
+#### GetHashCode()
+
+```csharp
+public override int GetHashCode()
+```
+
+#### ToString()
+
+```csharp
+public override string ToString()
+```
+
+### Operators
+
+#### operator ==(SnapshotReadEntry?, SnapshotReadEntry?)
+
+```csharp
+public static bool operator ==(SnapshotReadEntry? left, SnapshotReadEntry? right)
+```
+
+#### operator !=(SnapshotReadEntry?, SnapshotReadEntry?)
+
+```csharp
+public static bool operator !=(SnapshotReadEntry? left, SnapshotReadEntry? right)
+```
+
+## Class SnapshotReader
+
+Bounded, contained reads from a committed snapshot. The store must
+
+```csharp
+public sealed class SnapshotReader : IAsyncDisposable
+```
+
+### Properties
+
+#### SupportsPinnedEntryVerification
+
+Whether this reader can verify complete-tree entry identities.
+
+```csharp
+public bool SupportsPinnedEntryVerification { get; }
+```
+
+### Methods
+
+#### ConsumeFileMergedNoLinks(string, long, Action<Stream, long>, CancellationToken)
+
+Consumes a bounded visible regular file without following source symbolic links.
+
+```csharp
+public void ConsumeFileMergedNoLinks(string relativePath, long maximumBytes, Action<Stream, long> consume, CancellationToken cancellationToken = default)
+```
+
+#### CopyFileMergedNoLinks(string, Stream, long, CancellationToken)
+
+Copies a visible regular file from a merged snapshot without following symbolic links.
+
+```csharp
+public long CopyFileMergedNoLinks(string relativePath, Stream destination, long maximumBytes, CancellationToken cancellationToken = default)
+```
+
+#### CopyFileNoLinks(string, Stream, long, CancellationToken)
+
+Copies a regular file from a complete-tree snapshot without following symbolic links.
+
+```csharp
+public long CopyFileNoLinks(string relativePath, Stream destination, long maximumBytes, CancellationToken cancellationToken = default)
+```
+
+#### DisposeAsync()
+
+```csharp
+public ValueTask DisposeAsync()
+```
+
+#### List(string, int)
+
+Lists the immediate children of a directory in ordinal order.
+
+```csharp
+public IReadOnlyList<string> List(string relativePath, int maximumEntries)
+```
+
+#### ListMergedNoLinks(string, int)
+
+Lists a merged snapshot directory without following any symbolic link.
+
+```csharp
+public IReadOnlyList<string> ListMergedNoLinks(string relativePath, int maximumEntries)
+```
+
+#### ListNoLinks(string, int)
+
+Lists a directory without following any symbolic link.
+
+```csharp
+public IReadOnlyList<string> ListNoLinks(string relativePath, int maximumEntries)
+```
+
+#### OpenDirectoryHandleNoLinks(string)
+
+Pins a directory in a complete-tree snapshot without following symbolic links.
+
+```csharp
+public SafeFileHandle OpenDirectoryHandleNoLinks(string relativePath)
+```
+
+#### OpenFileHandleNoLinks(string)
+
+Pins a regular file in a complete-tree snapshot without following symbolic links.
+
+```csharp
+public SafeFileHandle OpenFileHandleNoLinks(string relativePath)
+```
+
+#### ReadFile(string, int)
+
+Reads a regular file, following symlinks only inside the snapshot.
+
+```csharp
+public byte[] ReadFile(string relativePath, int maximumBytes)
+```
+
+#### Stat(string)
+
+Returns metadata without following the final symlink, or null if absent.
+
+```csharp
+public SnapshotReadEntry? Stat(string relativePath)
+```
+
+#### StatMergedNoLinks(string)
+
+Inspects a merged snapshot without following symbolic links in parent components.
+
+```csharp
+public SnapshotReadEntry? StatMergedNoLinks(string relativePath)
+```
+
+#### StatNoLinks(string)
+
+Returns final-entry metadata without following any symbolic link.
+
+```csharp
+public SnapshotReadEntry? StatNoLinks(string relativePath)
+```
+
+#### VerifyPinnedEntry(string, SafeFileHandle, SnapshotEntryType, CancellationToken)
+
+Checks that a pinned file or directory still matches its no-link snapshot path.
+
+```csharp
+public void VerifyPinnedEntry(string relativePath, SafeFileHandle pinned, SnapshotEntryType type, CancellationToken cancellationToken = default)
+```
+
+#### VerifyPinnedRoots(CancellationToken)
+
+Checks that the reader's committed name and data roots remain linked to the opened store.
+
+```csharp
+public void VerifyPinnedRoots(CancellationToken cancellationToken = default)
+```
+
+#### VerifyPinnedRoots(PinnedSnapshotMountPlan, CancellationToken)
+
+Also checks that a read-only mount plan pins the same ordered data roots as this reader.
+
+```csharp
+public void VerifyPinnedRoots(PinnedSnapshotMountPlan mount, CancellationToken cancellationToken = default)
+```
+
+## Class SnapshotStore
+
+Typed snapshot management in the style of a containerd snapshotter: writable <em>active</em>
+
+```csharp
+public sealed class SnapshotStore
+```
+
+### Methods
+
+#### ListAsync(CancellationToken)
+
+Lists all snapshots.
+
+```csharp
+public IAsyncEnumerable<SnapshotInfo> ListAsync(CancellationToken cancellationToken = default)
+```
+
+#### OpenActiveAsync(SnapshotKey, Lease, CancellationToken)
+
+Reopens an existing active snapshot (for example one kept with <xref href="Mauve.Storage.ActiveSnapshot.Release" data-throw-if-not-resolved="false"></xref>
+
+```csharp
+public ValueTask<ActiveSnapshot> OpenActiveAsync(SnapshotKey key, Lease lease, CancellationToken cancellationToken = default)
+```
+
+#### OpenDiffAsync(SnapshotKey, CancellationToken)
+
+Opens the changes that active or committed snapshot <code class="paramref">key</code> makes to its parent (all
+
+```csharp
+public ValueTask<SnapshotDiff> OpenDiffAsync(SnapshotKey key, CancellationToken cancellationToken = default)
+```
+
+#### OpenReaderAsync(SnapshotKey, CancellationToken)
+
+Opens a separately leased, bounded reader for a committed snapshot with
+
+```csharp
+public ValueTask<SnapshotReader> OpenReaderAsync(SnapshotKey key, CancellationToken cancellationToken = default)
+```
+
+#### PrepareAsync(SnapshotKey, SnapshotKey?, PrepareOptions?, Lease, CancellationToken)
+
+Creates a writable snapshot <code class="paramref">key</code> on top of committed <code class="paramref">parent</code>
+
+```csharp
+public ValueTask<ActiveSnapshot> PrepareAsync(SnapshotKey key, SnapshotKey? parent, PrepareOptions? options, Lease lease, CancellationToken cancellationToken = default)
+```
+
+#### RemoveAsync(SnapshotKey, Lease?, CancellationToken)
+
+Removes a snapshot. Fails with <code>MS-STORAGE-0006</code> while it has children, is referenced,
+
+```csharp
+public ValueTask RemoveAsync(SnapshotKey key, Lease? ownerLease = null, CancellationToken cancellationToken = default)
+```
+
+#### StatAsync(SnapshotKey, CancellationToken)
+
+Returns snapshot metadata, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> when <code class="paramref">key</code> does not exist.
+
+```csharp
+public ValueTask<SnapshotInfo?> StatAsync(SnapshotKey key, CancellationToken cancellationToken = default)
+```
+
+#### TryProtectAsync(SnapshotKey, Lease, CancellationToken)
+
+Adds an existing committed snapshot to <code class="paramref">lease</code> and records its use.
+
+```csharp
+public ValueTask<bool> TryProtectAsync(SnapshotKey key, Lease lease, CancellationToken cancellationToken = default)
+```
+
+#### ViewAsync(SnapshotKey, SnapshotKey, Lease, CancellationToken)
+
+Creates a read-only view <code class="paramref">key</code> of committed <code class="paramref">parent</code>. Views have no
+
+```csharp
+public ValueTask<ViewSnapshot> ViewAsync(SnapshotKey key, SnapshotKey parent, Lease lease, CancellationToken cancellationToken = default)
+```
+
+## Class SnapshotUsage
+
+Byte usage of a snapshot.
+
+```csharp
+public sealed record SnapshotUsage : IEquatable<SnapshotUsage>
+```
+
+### Constructors
+
+#### SnapshotUsage(long, long?)
+
+Byte usage of a snapshot.
+
+```csharp
+public SnapshotUsage(long Bytes, long? QuotaBytes)
+```
+
+### Properties
+
+#### Bytes
+
+Allocated bytes of the snapshot's own data.
+
+```csharp
+public long Bytes { get; init; }
+```
+
+#### QuotaBytes
+
+The applied quota, if any.
+
+```csharp
+public long? QuotaBytes { get; init; }
+```
+
+### Methods
+
+#### <Clone>$()
+
+```csharp
+public SnapshotUsage <Clone>$()
+```
+
+#### Deconstruct(out long, out long?)
+
+```csharp
+public void Deconstruct(out long Bytes, out long? QuotaBytes)
+```
+
+#### Equals(object?)
+
+```csharp
+public override bool Equals(object? obj)
+```
+
+#### Equals(SnapshotUsage?)
+
+```csharp
+public bool Equals(SnapshotUsage? other)
+```
+
+#### GetHashCode()
+
+```csharp
+public override int GetHashCode()
+```
+
+#### ToString()
+
+```csharp
+public override string ToString()
+```
+
+### Operators
+
+#### operator ==(SnapshotUsage?, SnapshotUsage?)
+
+```csharp
+public static bool operator ==(SnapshotUsage? left, SnapshotUsage? right)
+```
+
+#### operator !=(SnapshotUsage?, SnapshotUsage?)
+
+```csharp
+public static bool operator !=(SnapshotUsage? left, SnapshotUsage? right)
+```
+
+## Class SnapshotWriter
+
+Applies OCI layer semantics to an <xref href="Mauve.Storage.ActiveSnapshot" data-throw-if-not-resolved="false"></xref>: entries replace what lower layers
+
+```csharp
+public sealed class SnapshotWriter : IDisposable
+```
+
+### Remarks
+
+On <xref href="Mauve.Storage.TreeFormat.Delta" data-throw-if-not-resolved="false"></xref> stores (overlay) the writer records whiteouts as character device
+
+### Properties
+
+#### ContentBytes
+
+The number of file content bytes written so far.
+
+```csharp
+public long ContentBytes { get; }
+```
+
+#### EntryCount
+
+The number of entries written so far.
+
+```csharp
+public long EntryCount { get; }
+```
+
+### Methods
+
+#### Complete()
+
+Applies deferred directory timestamps. The writer cannot be used afterwards.
+
+```csharp
+public void Complete()
+```
+
+#### CreateDirectory(string, FileMetadata)
+
+Creates <code class="paramref">path</code> as a directory, or updates the metadata of an existing directory.
+
+```csharp
+public void CreateDirectory(string path, FileMetadata metadata)
+```
+
+#### CreateHardLink(string, string)
+
+Creates <code class="paramref">path</code> as a hard link to the existing non-directory <code class="paramref">target</code>.
+
+```csharp
+public void CreateHardLink(string path, string target)
+```
+
+#### CreateNode(string, SnapshotNodeType, uint, uint, FileMetadata)
+
+Creates a device node or named pipe. Device nodes require <xref href="Mauve.Storage.StorageIdentity.Root" data-throw-if-not-resolved="false"></xref>.
+
+```csharp
+public void CreateNode(string path, SnapshotNodeType type, uint major, uint minor, FileMetadata metadata)
+```
+
+#### CreateSymlink(string, string, FileMetadata)
+
+Creates or replaces the symbolic link <code class="paramref">path</code> pointing at <code class="paramref">target</code> (stored verbatim).
+
+```csharp
+public void CreateSymlink(string path, string target, FileMetadata metadata)
+```
+
+#### Dispose()
+
+```csharp
+public void Dispose()
+```
+
+#### MarkOpaque(string)
+
+Hides all lower contents of directory <code class="paramref">path</code> (an OCI <code>.wh..wh..opq</code> marker).
+
+```csharp
+public void MarkOpaque(string path)
+```
+
+#### Whiteout(string)
+
+Hides the lower entry at <code class="paramref">path</code> (an OCI <code>.wh.</code> whiteout). Entries written by this
+
+```csharp
+public void Whiteout(string path)
+```
+
+#### WriteFileAsync(string, FileMetadata, Stream, long, CancellationToken)
+
+Creates or replaces the regular file <code class="paramref">path</code> with exactly <code class="paramref">size</code> bytes from <code class="paramref">content</code>.
+
+```csharp
+public ValueTask WriteFileAsync(string path, FileMetadata metadata, Stream content, long size, CancellationToken cancellationToken = default)
+```
+
+## Class SnapshotWriterOptions
+
+Options for <xref href="Mauve.Storage.ActiveSnapshot.OpenWriter(Mauve.Storage.SnapshotWriterOptions)" data-throw-if-not-resolved="false"></xref>.
+
+```csharp
+public sealed record SnapshotWriterOptions : IEquatable<SnapshotWriterOptions>
+```
+
+### Constructors
+
+#### SnapshotWriterOptions()
+
+```csharp
+public SnapshotWriterOptions()
+```
+
+### Properties
+
+#### Default
+
+Preserve ownership and resolve parent symbolic links in-root.
+
+```csharp
+public static SnapshotWriterOptions Default { get; }
+```
+
+#### Ownership
+
+Ownership handling. Defaults to <xref href="Mauve.Storage.OwnershipMode.Preserve" data-throw-if-not-resolved="false"></xref>; rootless stores require <xref href="Mauve.Storage.OwnershipMode.Squash" data-throw-if-not-resolved="false"></xref>.
+
+```csharp
+public OwnershipMode Ownership { get; init; }
+```
+
+#### ParentSymlinks
+
+Parent symbolic link handling. Defaults to <xref href="Mauve.Storage.ParentSymlinkPolicy.ResolveInRoot" data-throw-if-not-resolved="false"></xref>.
+
+```csharp
+public ParentSymlinkPolicy ParentSymlinks { get; init; }
+```
+
+### Methods
+
+#### <Clone>$()
+
+```csharp
+public SnapshotWriterOptions <Clone>$()
+```
+
+#### Equals(object?)
+
+```csharp
+public override bool Equals(object? obj)
+```
+
+#### Equals(SnapshotWriterOptions?)
+
+```csharp
+public bool Equals(SnapshotWriterOptions? other)
+```
+
+#### GetHashCode()
+
+```csharp
+public override int GetHashCode()
+```
+
+#### ToString()
+
+```csharp
+public override string ToString()
+```
+
+### Operators
+
+#### operator ==(SnapshotWriterOptions?, SnapshotWriterOptions?)
+
+```csharp
+public static bool operator ==(SnapshotWriterOptions? left, SnapshotWriterOptions? right)
+```
+
+#### operator !=(SnapshotWriterOptions?, SnapshotWriterOptions?)
+
+```csharp
+public static bool operator !=(SnapshotWriterOptions? left, SnapshotWriterOptions? right)
+```
+
+## Class StorageBackendFactory
+
+A storage backend implementation. The set of backends is closed: use
+
+```csharp
+public abstract class StorageBackendFactory
+```
+
+### Properties
+
+#### Kind
+
+The backend kind this factory creates.
+
+```csharp
+public abstract StorageBackendKind Kind { get; }
+```
+
+### Methods
+
+#### ToString()
+
+```csharp
+public override string ToString()
+```
+
+## Class StorageBackendInfo
+
+The opened backend and its capabilities.
+
+```csharp
+public sealed record StorageBackendInfo : IEquatable<StorageBackendInfo>
+```
+
+### Constructors
+
+#### StorageBackendInfo(StorageBackendKind, TreeFormat, StorageCapabilities, int)
+
+The opened backend and its capabilities.
+
+```csharp
+public StorageBackendInfo(StorageBackendKind Kind, TreeFormat Format, StorageCapabilities Capabilities, int MaximumChainDepth)
+```
+
+### Properties
+
+#### Capabilities
+
+Capabilities available on this store.
+
+```csharp
+public StorageCapabilities Capabilities { get; init; }
+```
+
+#### Format
+
+How snapshots store their trees.
+
+```csharp
+public TreeFormat Format { get; init; }
+```
+
+#### Kind
+
+The selected backend.
+
+```csharp
+public StorageBackendKind Kind { get; init; }
+```
+
+#### MaximumChainDepth
+
+The maximum number of committed ancestors a snapshot may have.
+
+```csharp
+public int MaximumChainDepth { get; init; }
+```
+
+### Methods
+
+#### <Clone>$()
+
+```csharp
+public StorageBackendInfo <Clone>$()
+```
+
+#### Deconstruct(out StorageBackendKind, out TreeFormat, out StorageCapabilities, out int)
+
+```csharp
+public void Deconstruct(out StorageBackendKind Kind, out TreeFormat Format, out StorageCapabilities Capabilities, out int MaximumChainDepth)
+```
+
+#### Equals(object?)
+
+```csharp
+public override bool Equals(object? obj)
+```
+
+#### Equals(StorageBackendInfo?)
+
+```csharp
+public bool Equals(StorageBackendInfo? other)
+```
+
+#### GetHashCode()
+
+```csharp
+public override int GetHashCode()
+```
+
+#### Supports(StorageCapabilities)
+
+True when every flag in <code class="paramref">required</code> is present.
+
+```csharp
+public bool Supports(StorageCapabilities required)
+```
+
+#### ToString()
+
+```csharp
+public override string ToString()
+```
+
+### Operators
+
+#### operator ==(StorageBackendInfo?, StorageBackendInfo?)
+
+```csharp
+public static bool operator ==(StorageBackendInfo? left, StorageBackendInfo? right)
+```
+
+#### operator !=(StorageBackendInfo?, StorageBackendInfo?)
+
+```csharp
+public static bool operator !=(StorageBackendInfo? left, StorageBackendInfo? right)
+```
+
+## Enum StorageBackendKind
+
+Storage backend selection.
+
+```csharp
+public enum StorageBackendKind
+```
+
+### Fields
+
+- `Auto = 0`
+Choose btrfs, then reflink, then overlay from the probed store filesystem.
+
+- `Btrfs = 2`
+btrfs subvolumes and snapshots.
+
+- `Overlay = 1`
+overlayfs layer directories (delta trees with whiteouts).
+
+- `Reflink = 3`
+Full trees cloned with <code>FICLONE</code> (XFS, btrfs, bcachefs).
+
+## Enum StorageCapabilities
+
+Capabilities of the opened backend on the store filesystem.
+
+```csharp
+[Flags]
+public enum StorageCapabilities
+```
+
+### Fields
+
+- `CopyFallback = 32`
+Clones fall back to data copies because the filesystem lacks reflinks.
+
+- `EnforcedImmutability = 8`
+Committed snapshots are immutable through a backend mechanism.
+
+- `NativeSnapshots = 1`
+Child snapshots are created in constant time by the filesystem.
+
+- `None = 0`
+No optional capability.
+
+- `Quota = 4`
+Per-snapshot byte quotas can be enforced.
+
+- `Reflink = 2`
+Child snapshots share file extents through reflinks.
+
+- `Rootless = 16`
+The store runs without host privileges.
+
+## Struct StorageErrorCodeDefinition
+
+A catalogued Mauve.Storage diagnostic.
+
+```csharp
+public readonly struct StorageErrorCodeDefinition : IEquatable<StorageErrorCodeDefinition>
+```
+
+### Constructors
+
+#### StorageErrorCodeDefinition(string, string, string, string, string)
+
+A catalogued Mauve.Storage diagnostic.
+
+```csharp
+public StorageErrorCodeDefinition(string Code, string Severity, string RequirementId, string Description, string OperatorAction)
+```
+
+### Properties
+
+#### Code
+
+The stable <code>MS-STORAGE-NNNN</code> code.
+
+```csharp
+public string Code { get; init; }
+```
+
+#### Description
+
+The diagnostic catalogue description.
+
+```csharp
+public string Description { get; init; }
+```
+
+#### OperatorAction
+
+The documented operator remediation action.
+
+```csharp
+public string OperatorAction { get; init; }
+```
+
+#### RequirementId
+
+The owning FEAT-21 requirement.
+
+```csharp
+public string RequirementId { get; init; }
+```
+
+#### Severity
+
+The documented operator severity.
+
+```csharp
+public string Severity { get; init; }
+```
+
+### Methods
+
+#### Deconstruct(out string, out string, out string, out string, out string)
+
+```csharp
+public void Deconstruct(out string Code, out string Severity, out string RequirementId, out string Description, out string OperatorAction)
+```
+
+#### Equals(object)
+
+```csharp
+public override bool Equals(object obj)
+```
+
+#### Equals(StorageErrorCodeDefinition)
+
+```csharp
+public bool Equals(StorageErrorCodeDefinition other)
+```
+
+#### GetHashCode()
+
+```csharp
+public override int GetHashCode()
+```
+
+#### ToString()
+
+```csharp
+public override string ToString()
+```
+
+### Operators
+
+#### operator ==(StorageErrorCodeDefinition, StorageErrorCodeDefinition)
+
+```csharp
+public static bool operator ==(StorageErrorCodeDefinition left, StorageErrorCodeDefinition right)
+```
+
+#### operator !=(StorageErrorCodeDefinition, StorageErrorCodeDefinition)
+
+```csharp
+public static bool operator !=(StorageErrorCodeDefinition left, StorageErrorCodeDefinition right)
+```
+
+## Class StorageErrorCodes
+
+Stable <code>MS-STORAGE-NNNN</code> diagnostic codes (FEAT-21).
+
+```csharp
+public static class StorageErrorCodes
+```
+
+### Fields
+
+#### AlreadyExists
+
+A snapshot key or reference name already exists.
+
+```csharp
+public const string AlreadyExists = "MS-STORAGE-0005"
+```
+
+#### CapacityExhausted
+
+A store quota or eviction target could not be met.
+
+```csharp
+public const string CapacityExhausted = "MS-STORAGE-0018"
+```
+
+#### ChainTooDeep
+
+A snapshot chain exceeded the backend depth limit.
+
+```csharp
+public const string ChainTooDeep = "MS-STORAGE-0015"
+```
+
+#### DecompressionFailed
+
+Compressed content could not be decompressed or used an unsupported media type.
+
+```csharp
+public const string DecompressionFailed = "MS-STORAGE-0017"
+```
+
+#### DigestMismatch
+
+Content did not match its expected digest or size.
+
+```csharp
+public const string DigestMismatch = "MS-STORAGE-0003"
+```
+
+#### EntryDiscarded
+
+An incomplete or corrupt store entry was discarded.
+
+```csharp
+public const string EntryDiscarded = "MS-STORAGE-0012"
+```
+
+#### GarbageCollected
+
+Garbage collection completed.
+
+```csharp
+public const string GarbageCollected = "MS-STORAGE-0011"
+```
+
+#### InUse
+
+A snapshot is still a parent, referenced, leased, or mounted.
+
+```csharp
+public const string InUse = "MS-STORAGE-0006"
+```
+
+#### IoFailed
+
+A filesystem operation failed.
+
+```csharp
+public const string IoFailed = "MS-STORAGE-0010"
+```
+
+#### LayerRejected
+
+Layer content or a snapshot pin was rejected by validation or path containment rules.
+
+```csharp
+public const string LayerRejected = "MS-STORAGE-0007"
+```
+
+#### LayerUnpacked
+
+A layer was unpacked into a committed snapshot.
+
+```csharp
+public const string LayerUnpacked = "MS-STORAGE-0016"
+```
+
+#### LazyMaterializationUnsupported
+
+Lazy materialization was requested but is not implemented.
+
+```csharp
+public const string LazyMaterializationUnsupported = "MS-STORAGE-0013"
+```
+
+#### LimitExceeded
+
+Layer content or storage inventory exceeded a configured size, entry, or path limit.
+
+```csharp
+public const string LimitExceeded = "MS-STORAGE-0008"
+```
+
+#### MountFailed
+
+A snapshot mount could not be created or removed.
+
+```csharp
+public const string MountFailed = "MS-STORAGE-0014"
+```
+
+#### NotFound
+
+A blob, snapshot, or reference does not exist.
+
+```csharp
+public const string NotFound = "MS-STORAGE-0004"
+```
+
+#### QuotaUnavailable
+
+A quota was requested but the store filesystem cannot enforce it.
+
+```csharp
+public const string QuotaUnavailable = "MS-STORAGE-0009"
+```
+
+#### StoreOpenFailed
+
+The store root, layout, backend record, or store lock could not be opened.
+
+```csharp
+public const string StoreOpenFailed = "MS-STORAGE-0001"
+```
+
+#### Unsupported
+
+The selected backend or a requested capability is not supported by the host or store filesystem.
+
+```csharp
+public const string Unsupported = "MS-STORAGE-0002"
+```
+
+### Properties
+
+#### Definitions
+
+The FEAT-21 diagnostic catalogue definitions.
+
+```csharp
+public static IReadOnlyList<StorageErrorCodeDefinition> Definitions { get; }
+```
+
+## Class StorageException
+
+A storage failure with its stable <code>MS-STORAGE-NNNN</code> diagnostic code.
+
+```csharp
+public sealed class StorageException : Exception, ISerializable
+```
+
+### Remarks
+
+Creates a failure with an explicit code, detail, and optional errno.
+
+### Constructors
+
+#### StorageException(string, string, int, Exception?)
+
+A storage failure with its stable <code>MS-STORAGE-NNNN</code> diagnostic code.
+
+```csharp
+public StorageException(string code, string detail, int errorNumber = 0, Exception? innerException = null)
+```
+
+#### StorageException()
+
+Creates a generic I/O failure.
+
+```csharp
+public StorageException()
+```
+
+#### StorageException(string)
+
+Creates a generic I/O failure with <code class="paramref">message</code> as detail.
+
+```csharp
+public StorageException(string message)
+```
+
+#### StorageException(string, Exception)
+
+Creates a generic I/O failure with detail and an inner exception.
+
+```csharp
+public StorageException(string message, Exception innerException)
+```
+
+### Properties
+
+#### Code
+
+The stable <code>MS-STORAGE-NNNN</code> code.
+
+```csharp
+public string Code { get; }
+```
+
+#### Detail
+
+Bounded detail text without secrets.
+
+```csharp
+public string Detail { get; }
+```
+
+#### ErrorNumber
+
+The Linux errno, or zero.
+
+```csharp
+public int ErrorNumber { get; }
+```
+
+## Enum StorageIdentity
+
+The privilege model of the calling process.
+
+```csharp
+public enum StorageIdentity
+```
+
+### Fields
+
+- `MappedRootless = 2`
+The caller is uid 0 inside a non-initial user namespace whose id map includes subordinate ranges
+
+- `Root = 0`
+The caller is root (UID 0 with the usual capabilities). Ownership, devices, quotas, and mounts are available.
+
+- `Rootless = 1`
+The caller is unprivileged. Image ownership must be squashed explicitly, device nodes other than
+
+## Class StorageMetrics
+
+Mauve.Storage instrumentation (<code>Mauve.Storage</code> meter).
+
+```csharp
+public static class StorageMetrics
+```
+
+### Fields
+
+#### MeterName
+
+The meter name.
+
+```csharp
+public const string MeterName = "Mauve.Storage"
+```
+
+### Methods
+
+#### RecordLayerUnpack(string, TimeSpan)
+
+Records one layer unpack outcome. Intended for <code>Mauve.Storage.Oci</code> and other unpackers.
+
+```csharp
+public static void RecordLayerUnpack(string outcome, TimeSpan elapsed)
+```
+
+## Class StorageStore
+
+A shared, crash-consistent store of blobs and snapshots rooted at one directory.
+
+```csharp
+public sealed class StorageStore : IAsyncDisposable
+```
+
+### Examples
+
+<pre><code class="lang-csharp">await using var store = await StorageStore.OpenAsync(new StorageStoreOptions("/var/lib/example/storage")
+
+### Properties
+
+#### Backend
+
+The selected backend and its capabilities.
+
+```csharp
+public StorageBackendInfo Backend { get; }
+```
+
+#### Blobs
+
+The content-addressed blob store.
+
+```csharp
+public BlobStore Blobs { get; }
+```
+
+#### Options
+
+The options the store was opened with.
+
+```csharp
+public StorageStoreOptions Options { get; }
+```
+
+#### References
+
+Named garbage-collection roots.
+
+```csharp
+public ReferenceStore References { get; }
+```
+
+#### RootPath
+
+The canonical root path; for a descriptor-rooted store this is a label, not a filesystem capability.
+
+```csharp
+public string RootPath { get; }
+```
+
+#### Snapshots
+
+The snapshot store.
+
+```csharp
+public SnapshotStore Snapshots { get; }
+```
+
+### Methods
+
+#### AcquireLeaseAsync(CancellationToken)
+
+Acquires a lease that protects snapshots and blobs added to it while it is held.
+
+```csharp
+public ValueTask<Lease> AcquireLeaseAsync(CancellationToken cancellationToken = default)
+```
+
+#### CollectGarbageAsync(GcOptions?, CancellationToken)
+
+Collects garbage under the exclusive store lock: removes dead leases, temporary entries, and unrooted
+
+```csharp
+public ValueTask<GcResult> CollectGarbageAsync(GcOptions? options = null, CancellationToken cancellationToken = default)
+```
+
+#### DisposeAsync()
+
+```csharp
+public ValueTask DisposeAsync()
+```
+
+#### EvictOldestSnapshotAsync(CancellationToken)
+
+Removes at most one least-recently-used eligible committed snapshot without evicting blobs.
+
+```csharp
+public ValueTask<SnapshotKey?> EvictOldestSnapshotAsync(CancellationToken cancellationToken = default)
+```
+
+#### GetUsageAsync(CancellationToken)
+
+Returns store space usage.
+
+```csharp
+public ValueTask<StoreUsage> GetUsageAsync(CancellationToken cancellationToken = default)
+```
+
+#### OpenAsync(StorageStoreOptions, ILoggerFactory?, CancellationToken)
+
+Opens (creating if needed) the store at <xref href="Mauve.Storage.StorageStoreOptions.Root" data-throw-if-not-resolved="false"></xref>, selects and probes the
+
+```csharp
+public static ValueTask<StorageStore> OpenAsync(StorageStoreOptions options, ILoggerFactory? loggerFactory = null, CancellationToken cancellationToken = default)
+```
+
+#### OpenPinnedAsync(SafeFileHandle, StorageStoreOptions, ILoggerFactory?, CancellationToken)
+
+Opens a store from a caller-owned directory handle without resolving <xref href="Mauve.Storage.StorageStoreOptions.Root" data-throw-if-not-resolved="false"></xref>.
+
+```csharp
+public static ValueTask<StorageStore> OpenPinnedAsync(SafeFileHandle directory, StorageStoreOptions options, ILoggerFactory? loggerFactory = null, CancellationToken cancellationToken = default)
+```
+
+## Class StorageStoreOptions
+
+Options for <xref href="Mauve.Storage.StorageStore.OpenAsync(Mauve.Storage.StorageStoreOptions%2cMicrosoft.Extensions.Logging.ILoggerFactory%2cSystem.Threading.CancellationToken)" data-throw-if-not-resolved="false"></xref>.
+
+```csharp
+public sealed record StorageStoreOptions : IEquatable<StorageStoreOptions>
+```
+
+### Constructors
+
+#### StorageStoreOptions(string)
+
+Options for <xref href="Mauve.Storage.StorageStore.OpenAsync(Mauve.Storage.StorageStoreOptions%2cMicrosoft.Extensions.Logging.ILoggerFactory%2cSystem.Threading.CancellationToken)" data-throw-if-not-resolved="false"></xref>.
+
+```csharp
+public StorageStoreOptions(string Root)
+```
+
+### Properties
+
+#### AllowCopyFallback
+
+Reflink backend only: copy data when the filesystem cannot clone extents.
+
+```csharp
+public bool AllowCopyFallback { get; init; }
+```
+
+#### Backend
+
+The backend to use; <xref href="Mauve.Storage.StorageBackendKind.Auto" data-throw-if-not-resolved="false"></xref> probes the filesystem.
+
+```csharp
+public StorageBackendKind Backend { get; init; }
+```
+
+#### BackendFactories
+
+Backend implementations to consider, for example <code>OverlayBackend.Factory</code>,
+
+```csharp
+public IReadOnlyList<StorageBackendFactory> BackendFactories { get; init; }
+```
+
+#### Eviction
+
+Default eviction targets for <xref href="Mauve.Storage.StorageStore.CollectGarbageAsync(Mauve.Storage.GcOptions%2cSystem.Threading.CancellationToken)" data-throw-if-not-resolved="false"></xref>.
+
+```csharp
+public EvictionPolicy Eviction { get; init; }
+```
+
+#### ExclusiveProcessAccess
+
+Requires an owner-only store root and exclusive process access for the
+
+```csharp
+public bool ExclusiveProcessAccess { get; init; }
+```
+
+#### Identity
+
+The privilege model of the calling process.
+
+```csharp
+public StorageIdentity Identity { get; init; }
+```
+
+#### Immutability
+
+Committed-layer immutability mode.
+
+```csharp
+public LayerImmutability Immutability { get; init; }
+```
+
+#### LockTimeout
+
+Upper bound on waiting for the store lock before failing.
+
+```csharp
+public TimeSpan LockTimeout { get; init; }
+```
+
+#### Root
+
+Absolute path of the store root directory. It is created if missing (parent must exist).
+
+```csharp
+public string Root { get; init; }
+```
+
+### Methods
+
+#### <Clone>$()
+
+```csharp
+public StorageStoreOptions <Clone>$()
+```
+
+#### Deconstruct(out string)
+
+```csharp
+public void Deconstruct(out string Root)
+```
+
+#### Equals(object?)
+
+```csharp
+public override bool Equals(object? obj)
+```
+
+#### Equals(StorageStoreOptions?)
+
+```csharp
+public bool Equals(StorageStoreOptions? other)
+```
+
+#### GetHashCode()
+
+```csharp
+public override int GetHashCode()
+```
+
+#### ToString()
+
+```csharp
+public override string ToString()
+```
+
+### Operators
+
+#### operator ==(StorageStoreOptions?, StorageStoreOptions?)
+
+```csharp
+public static bool operator ==(StorageStoreOptions? left, StorageStoreOptions? right)
+```
+
+#### operator !=(StorageStoreOptions?, StorageStoreOptions?)
+
+```csharp
+public static bool operator !=(StorageStoreOptions? left, StorageStoreOptions? right)
+```
+
+## Class StoreUsage
+
+Store space usage.
+
+```csharp
+public sealed record StoreUsage : IEquatable<StoreUsage>
+```
+
+### Constructors
+
+#### StoreUsage(long, long, long, long)
+
+Store space usage.
+
+```csharp
+public StoreUsage(long BlobBytes, long SnapshotBytes, long AvailableBytes, long TotalBytes)
+```
+
+### Properties
+
+#### AvailableBytes
+
+Bytes available to the caller on the store filesystem.
+
+```csharp
+public long AvailableBytes { get; init; }
+```
+
+#### BlobBytes
+
+Bytes used by blobs.
+
+```csharp
+public long BlobBytes { get; init; }
+```
+
+#### SnapshotBytes
+
+Approximate bytes used by snapshots (shared extents may be counted more than once).
+
+```csharp
+public long SnapshotBytes { get; init; }
+```
+
+#### TotalBytes
+
+Total size of the store filesystem.
+
+```csharp
+public long TotalBytes { get; init; }
+```
+
+### Methods
+
+#### <Clone>$()
+
+```csharp
+public StoreUsage <Clone>$()
+```
+
+#### Deconstruct(out long, out long, out long, out long)
+
+```csharp
+public void Deconstruct(out long BlobBytes, out long SnapshotBytes, out long AvailableBytes, out long TotalBytes)
+```
+
+#### Equals(object?)
+
+```csharp
+public override bool Equals(object? obj)
+```
+
+#### Equals(StoreUsage?)
+
+```csharp
+public bool Equals(StoreUsage? other)
+```
+
+#### GetHashCode()
+
+```csharp
+public override int GetHashCode()
+```
+
+#### ToString()
+
+```csharp
+public override string ToString()
+```
+
+### Operators
+
+#### operator ==(StoreUsage?, StoreUsage?)
+
+```csharp
+public static bool operator ==(StoreUsage? left, StoreUsage? right)
+```
+
+#### operator !=(StoreUsage?, StoreUsage?)
+
+```csharp
+public static bool operator !=(StoreUsage? left, StoreUsage? right)
+```
+
+## Enum TreeFormat
+
+How a backend materializes snapshot trees.
+
+```csharp
+public enum TreeFormat
+```
+
+### Fields
+
+- `Delta = 2`
+Every snapshot contains only its changes; deletions are overlay whiteouts.
+
+- `Full = 1`
+Every snapshot contains its complete tree; deletions are physical.
+
+- `None = 0`
+Not specified; rejected wherever a value is required.
+
+## Class ViewSnapshot
+
+A read-only view of a committed snapshot. Disposing it removes the view.
+
+```csharp
+public sealed class ViewSnapshot : IAsyncDisposable
+```
+
+### Properties
+
+#### Key
+
+The view key.
+
+```csharp
+public SnapshotKey Key { get; }
+```
+
+#### Parent
+
+The viewed committed snapshot.
+
+```csharp
+public SnapshotKey Parent { get; }
+```
+
+### Methods
+
+#### DisposeAsync()
+
+```csharp
+public ValueTask DisposeAsync()
+```
+
+#### GetMountPlan(MountPlanOptions?)
+
+Returns a read-only mount plan.
+
+```csharp
+public MountPlan GetMountPlan(MountPlanOptions? options = null)
+```
+
+#### MountAsync(string, MountPlanOptions?, CancellationToken)
+
+Mounts the view read-only at <code class="paramref">target</code> (root only). Dispose the result to unmount.
+
+```csharp
+public ValueTask<MountedRootFs> MountAsync(string target, MountPlanOptions? options = null, CancellationToken cancellationToken = default)
+```
+
+#### OpenPinnedMountPlan(MountPlanOptions?)
+
+Pins the committed view's mount directories beneath the open store. The view and
+
+```csharp
+public PinnedSnapshotMountPlan OpenPinnedMountPlan(MountPlanOptions? options = null)
+```

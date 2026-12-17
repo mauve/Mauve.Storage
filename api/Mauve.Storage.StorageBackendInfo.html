@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Class StorageBackendInfo | Mauve.Storage </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Class StorageBackendInfo | Mauve.Storage ">
+      
+      <meta name="description" content="The opened backend and its capabilities.">
+      <link rel="icon" href="../favicon.ico">
+      <link rel="stylesheet" href="../public/docfx.min.css">
+      <link rel="stylesheet" href="../public/main.css">
+      <meta name="docfx:navrel" content="../toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="../">
+      
+      
+      
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  <link rel="canonical" href="https://mauve.github.io/Mauve.Storage/main/api/Mauve.Storage.StorageBackendInfo.html">
+</head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="ManagedReference">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../index.html">
+            <img id="logo" class="svg" src="../logo.svg" alt="Mauve.Storage">
+            Mauve.Storage
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="Mauve.Storage.StorageBackendInfo">
+
+
+
+  <h1 id="Mauve_Storage_StorageBackendInfo" data-uid="Mauve.Storage.StorageBackendInfo" class="text-break">
+    <span dir="auto">Class StorageBackendInfo</span>
+  
+  </h1>
+
+  <div class="facts text-secondary">
+    <dl><dt>Namespace</dt><dd><span class="xref">Mauve</span>.<a class="xref" href="Mauve.Storage.html">Storage</a></dd></dl>
+  <dl><dt>Assembly</dt><dd>Mauve.Storage.dll</dd></dl>
+  </div>
+
+  <div class="markdown summary"><p>The opened backend and its capabilities.</p>
+</div>
+  <div class="markdown conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public sealed record StorageBackendInfo : IEquatable&lt;StorageBackendInfo&gt;</code></pre>
+  </div>
+
+
+
+
+  <dl class="typelist inheritance">
+    <dt>Inheritance</dt>
+    <dd>
+      <div><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object">object</a></div>
+      <div><span class="xref">StorageBackendInfo</span></div>
+    </dd>
+  </dl>
+
+  <dl class="typelist implements">
+    <dt>Implements</dt>
+    <dd>
+      <div><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.iequatable-1">IEquatable</a>&lt;<a class="xref" href="Mauve.Storage.StorageBackendInfo.html">StorageBackendInfo</a>&gt;</div>
+    </dd>
+  </dl>
+
+
+  <dl class="typelist inheritedMembers">
+    <dt>Inherited Members</dt>
+    <dd>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.gettype">object.GetType()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.equals#system-object-equals(system-object-system-object)">object.Equals(object, object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.referenceequals">object.ReferenceEquals(object, object)</a>
+    </div>
+  </dd></dl>
+
+
+
+
+
+
+  <h2 class="section" id="constructors">Constructors
+</h2>
+
+
+  <a id="Mauve_Storage_StorageBackendInfo__ctor_" data-uid="Mauve.Storage.StorageBackendInfo.#ctor*" data-overload></a>
+
+  <h3 id="Mauve_Storage_StorageBackendInfo__ctor_Mauve_Storage_StorageBackendKind_Mauve_Storage_TreeFormat_Mauve_Storage_StorageCapabilities_System_Int32_" data-uid="Mauve.Storage.StorageBackendInfo.#ctor(Mauve.Storage.StorageBackendKind,Mauve.Storage.TreeFormat,Mauve.Storage.StorageCapabilities,System.Int32)">
+    <span dir="auto">StorageBackendInfo(StorageBackendKind, TreeFormat, StorageCapabilities, int)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>The opened backend and its capabilities.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public StorageBackendInfo(StorageBackendKind Kind, TreeFormat Format, StorageCapabilities Capabilities, int MaximumChainDepth)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>Kind</code> <a class="xref" href="Mauve.Storage.StorageBackendKind.html">StorageBackendKind</a></dt>
+    <dd><p>The selected backend.</p>
+</dd>
+    <dt><code>Format</code> <a class="xref" href="Mauve.Storage.TreeFormat.html">TreeFormat</a></dt>
+    <dd><p>How snapshots store their trees.</p>
+</dd>
+    <dt><code>Capabilities</code> <a class="xref" href="Mauve.Storage.StorageCapabilities.html">StorageCapabilities</a></dt>
+    <dd><p>Capabilities available on this store.</p>
+</dd>
+    <dt><code>MaximumChainDepth</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>The maximum number of committed ancestors a snapshot may have.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+
+  <h2 class="section" id="properties">Properties
+</h2>
+
+
+  <a id="Mauve_Storage_StorageBackendInfo_Capabilities_" data-uid="Mauve.Storage.StorageBackendInfo.Capabilities*" data-overload></a>
+
+  <h3 id="Mauve_Storage_StorageBackendInfo_Capabilities" data-uid="Mauve.Storage.StorageBackendInfo.Capabilities">
+    <span dir="auto">Capabilities</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Capabilities available on this store.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public StorageCapabilities Capabilities { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Storage.StorageCapabilities.html">StorageCapabilities</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Mauve_Storage_StorageBackendInfo_Format_" data-uid="Mauve.Storage.StorageBackendInfo.Format*" data-overload></a>
+
+  <h3 id="Mauve_Storage_StorageBackendInfo_Format" data-uid="Mauve.Storage.StorageBackendInfo.Format">
+    <span dir="auto">Format</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>How snapshots store their trees.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public TreeFormat Format { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Storage.TreeFormat.html">TreeFormat</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Mauve_Storage_StorageBackendInfo_Kind_" data-uid="Mauve.Storage.StorageBackendInfo.Kind*" data-overload></a>
+
+  <h3 id="Mauve_Storage_StorageBackendInfo_Kind" data-uid="Mauve.Storage.StorageBackendInfo.Kind">
+    <span dir="auto">Kind</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>The selected backend.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public StorageBackendKind Kind { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Storage.StorageBackendKind.html">StorageBackendKind</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Mauve_Storage_StorageBackendInfo_MaximumChainDepth_" data-uid="Mauve.Storage.StorageBackendInfo.MaximumChainDepth*" data-overload></a>
+
+  <h3 id="Mauve_Storage_StorageBackendInfo_MaximumChainDepth" data-uid="Mauve.Storage.StorageBackendInfo.MaximumChainDepth">
+    <span dir="auto">MaximumChainDepth</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>The maximum number of committed ancestors a snapshot may have.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public int MaximumChainDepth { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <h2 class="section" id="methods">Methods
+</h2>
+
+
+  <a id="Mauve_Storage_StorageBackendInfo_Deconstruct_" data-uid="Mauve.Storage.StorageBackendInfo.Deconstruct*" data-overload></a>
+
+  <h3 id="Mauve_Storage_StorageBackendInfo_Deconstruct_Mauve_Storage_StorageBackendKind__Mauve_Storage_TreeFormat__Mauve_Storage_StorageCapabilities__System_Int32__" data-uid="Mauve.Storage.StorageBackendInfo.Deconstruct(Mauve.Storage.StorageBackendKind@,Mauve.Storage.TreeFormat@,Mauve.Storage.StorageCapabilities@,System.Int32@)">
+    <span dir="auto">Deconstruct(out StorageBackendKind, out TreeFormat, out StorageCapabilities, out int)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public void Deconstruct(out StorageBackendKind Kind, out TreeFormat Format, out StorageCapabilities Capabilities, out int MaximumChainDepth)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>Kind</code> <a class="xref" href="Mauve.Storage.StorageBackendKind.html">StorageBackendKind</a></dt>
+    <dd></dd>
+    <dt><code>Format</code> <a class="xref" href="Mauve.Storage.TreeFormat.html">TreeFormat</a></dt>
+    <dd></dd>
+    <dt><code>Capabilities</code> <a class="xref" href="Mauve.Storage.StorageCapabilities.html">StorageCapabilities</a></dt>
+    <dd></dd>
+    <dt><code>MaximumChainDepth</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Storage_StorageBackendInfo_Equals_" data-uid="Mauve.Storage.StorageBackendInfo.Equals*" data-overload></a>
+
+  <h3 id="Mauve_Storage_StorageBackendInfo_Equals_Mauve_Storage_StorageBackendInfo_" data-uid="Mauve.Storage.StorageBackendInfo.Equals(Mauve.Storage.StorageBackendInfo)">
+    <span dir="auto">Equals(StorageBackendInfo?)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public bool Equals(StorageBackendInfo? other)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>other</code> <a class="xref" href="Mauve.Storage.StorageBackendInfo.html">StorageBackendInfo</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Storage_StorageBackendInfo_Equals_" data-uid="Mauve.Storage.StorageBackendInfo.Equals*" data-overload></a>
+
+  <h3 id="Mauve_Storage_StorageBackendInfo_Equals_System_Object_" data-uid="Mauve.Storage.StorageBackendInfo.Equals(System.Object)">
+    <span dir="auto">Equals(object?)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public override bool Equals(object? obj)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>obj</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object">object</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Storage_StorageBackendInfo_GetHashCode_" data-uid="Mauve.Storage.StorageBackendInfo.GetHashCode*" data-overload></a>
+
+  <h3 id="Mauve_Storage_StorageBackendInfo_GetHashCode" data-uid="Mauve.Storage.StorageBackendInfo.GetHashCode">
+    <span dir="auto">GetHashCode()</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public override int GetHashCode()</code></pre>
+  </div>
+
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Storage_StorageBackendInfo_Supports_" data-uid="Mauve.Storage.StorageBackendInfo.Supports*" data-overload></a>
+
+  <h3 id="Mauve_Storage_StorageBackendInfo_Supports_Mauve_Storage_StorageCapabilities_" data-uid="Mauve.Storage.StorageBackendInfo.Supports(Mauve.Storage.StorageCapabilities)">
+    <span dir="auto">Supports(StorageCapabilities)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>True when every flag in <code class="paramref">required</code> is present.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public bool Supports(StorageCapabilities required)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>required</code> <a class="xref" href="Mauve.Storage.StorageCapabilities.html">StorageCapabilities</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Storage_StorageBackendInfo_ToString_" data-uid="Mauve.Storage.StorageBackendInfo.ToString*" data-overload></a>
+
+  <h3 id="Mauve_Storage_StorageBackendInfo_ToString" data-uid="Mauve.Storage.StorageBackendInfo.ToString">
+    <span dir="auto">ToString()</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public override string ToString()</code></pre>
+  </div>
+
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <h2 class="section" id="operators">Operators
+</h2>
+
+
+  <a id="Mauve_Storage_StorageBackendInfo_op_Equality_" data-uid="Mauve.Storage.StorageBackendInfo.op_Equality*" data-overload></a>
+
+  <h3 id="Mauve_Storage_StorageBackendInfo_op_Equality_Mauve_Storage_StorageBackendInfo_Mauve_Storage_StorageBackendInfo_" data-uid="Mauve.Storage.StorageBackendInfo.op_Equality(Mauve.Storage.StorageBackendInfo,Mauve.Storage.StorageBackendInfo)">
+    <span dir="auto">operator ==(StorageBackendInfo?, StorageBackendInfo?)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static bool operator ==(StorageBackendInfo? left, StorageBackendInfo? right)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>left</code> <a class="xref" href="Mauve.Storage.StorageBackendInfo.html">StorageBackendInfo</a></dt>
+    <dd></dd>
+    <dt><code>right</code> <a class="xref" href="Mauve.Storage.StorageBackendInfo.html">StorageBackendInfo</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Storage_StorageBackendInfo_op_Inequality_" data-uid="Mauve.Storage.StorageBackendInfo.op_Inequality*" data-overload></a>
+
+  <h3 id="Mauve_Storage_StorageBackendInfo_op_Inequality_Mauve_Storage_StorageBackendInfo_Mauve_Storage_StorageBackendInfo_" data-uid="Mauve.Storage.StorageBackendInfo.op_Inequality(Mauve.Storage.StorageBackendInfo,Mauve.Storage.StorageBackendInfo)">
+    <span dir="auto">operator !=(StorageBackendInfo?, StorageBackendInfo?)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static bool operator !=(StorageBackendInfo? left, StorageBackendInfo? right)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>left</code> <a class="xref" href="Mauve.Storage.StorageBackendInfo.html">StorageBackendInfo</a></dt>
+    <dd></dd>
+    <dt><code>right</code> <a class="xref" href="Mauve.Storage.StorageBackendInfo.html">StorageBackendInfo</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+
+</article>
+
+
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          Mauve.Storage documentation
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

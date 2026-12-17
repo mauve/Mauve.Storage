@@ -1,0 +1,1198 @@
+{
+  "docfx_version": "2.82.0+313077c44426d596596696a799f0d672bf347920",
+  "source_base_path": "/home/runner/work/_temp/docs/staging",
+  "xrefmap": "xrefmap.yml",
+  "files": [
+    {
+      "type": "Resource",
+      "output": {
+        "resource": {
+          "relative_path": "index.json"
+        }
+      }
+    },
+    {
+      "type": "Conceptual",
+      "source_relative_path": "CHANGELOG.md",
+      "output": {
+        ".html": {
+          "relative_path": "CHANGELOG.html"
+        }
+      },
+      "version": ""
+    },
+    {
+      "type": "Conceptual",
+      "source_relative_path": "FEATURES.md",
+      "output": {
+        ".html": {
+          "relative_path": "FEATURES.html"
+        }
+      },
+      "version": ""
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.ActiveSnapshot.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.ActiveSnapshot.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.ActiveSnapshot",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.ActiveSnapshot.yml\" sourcestartlinenumber=\"1\">A writable snapshot owned by the caller. Disposing it without <xref href=\"Mauve.Storage.ActiveSnapshot.CommitAsync(Mauve.Storage.SnapshotKey%2cSystem.Threading.CancellationToken)\" data-throw-if-not-resolved=\"false\"></xref> or\n<xref href=\"Mauve.Storage.ActiveSnapshot.Release\" data-throw-if-not-resolved=\"false\"></xref> removes it.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.BlobInfo.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.BlobInfo.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.BlobInfo",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.BlobInfo.yml\" sourcestartlinenumber=\"1\">A stored blob.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.BlobStore.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.BlobStore.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.BlobStore",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.BlobStore.yml\" sourcestartlinenumber=\"1\">Content-addressed blob storage. Content becomes visible under its digest only after it was\nstreamed, verified, and made durable; blobs are read-only once published.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.BlobWriteStream.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.BlobWriteStream.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.BlobWriteStream",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.BlobWriteStream.yml\" sourcestartlinenumber=\"1\">A temporary blob being written. Bytes are hashed as they are written; <xref href=\"Mauve.Storage.BlobWriteStream.CommitAsync(Mauve.Storage.Lease%2cSystem.Threading.CancellationToken)\" data-throw-if-not-resolved=\"false\"></xref> publishes\nthe content under its computed digest. Disposing without committing discards it.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.Btrfs.BtrfsBackend.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.Btrfs.BtrfsBackend.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.Btrfs.BtrfsBackend",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.Btrfs.BtrfsBackend.yml\" sourcestartlinenumber=\"1\">The btrfs storage backend. Each snapshot is a btrfs subvolume holding a complete tree; children\nare created as copy-on-write subvolume snapshots of their parent, so preparing a container is a\nconstant-time operation regardless of image size.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.Btrfs.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.Btrfs.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.Btrfs",
+      "Summary": null
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.Digest.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.Digest.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.Digest",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.Digest.yml\" sourcestartlinenumber=\"1\">A validated content digest in OCI form (<code>algorithm:lowercase-hex</code>).\nThe default value is invalid; use <xref href=\"Mauve.Storage.Digest.Parse(System.String)\" data-throw-if-not-resolved=\"false\"></xref>, <xref href=\"Mauve.Storage.Digest.TryParse(System.String%2cMauve.Storage.Digest%40)\" data-throw-if-not-resolved=\"false\"></xref>, or <xref href=\"Mauve.Storage.Digest.Compute(System.ReadOnlySpan%7bSystem.Byte%7d%2cMauve.Storage.DigestAlgorithm)\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.DigestAlgorithm.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.DigestAlgorithm.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.DigestAlgorithm",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.DigestAlgorithm.yml\" sourcestartlinenumber=\"1\">Content digest algorithms accepted by the store.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.DigestHasher.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.DigestHasher.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.DigestHasher",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.DigestHasher.yml\" sourcestartlinenumber=\"1\">Incremental digest computation over streamed content.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.EvictionPolicy.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.EvictionPolicy.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.EvictionPolicy",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.EvictionPolicy.yml\" sourcestartlinenumber=\"1\">Free-space and size targets for least-recently-used eviction.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.FileMetadata.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.FileMetadata.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.FileMetadata",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.FileMetadata.yml\" sourcestartlinenumber=\"1\">Metadata applied to an entry written by <xref href=\"Mauve.Storage.SnapshotWriter\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.GcOptions.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.GcOptions.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.GcOptions",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.GcOptions.yml\" sourcestartlinenumber=\"1\">Options for <xref href=\"Mauve.Storage.StorageStore.CollectGarbageAsync(Mauve.Storage.GcOptions%2cSystem.Threading.CancellationToken)\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.GcResult.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.GcResult.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.GcResult",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.GcResult.yml\" sourcestartlinenumber=\"1\">The outcome of a garbage collection.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.LayerImmutability.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.LayerImmutability.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.LayerImmutability",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.LayerImmutability.yml\" sourcestartlinenumber=\"1\">Committed-layer immutability mode.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.Lease.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.Lease.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.Lease",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.Lease.yml\" sourcestartlinenumber=\"1\">Protects snapshots and blobs from garbage collection while held. A lease is a directory with a\n<code>flock</code>-held lock file: it is released by <xref href=\"Mauve.Storage.Lease.DisposeAsync\" data-throw-if-not-resolved=\"false\"></xref> or when the owning process exits.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.MountPlan.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.MountPlan.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.MountPlan",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.MountPlan.yml\" sourcestartlinenumber=\"1\">A description of how to mount a snapshot as a root filesystem. Plans contain absolute host paths\nbeneath the store root and are applied by <code>Mauve.Sandbox</code> inside the sandbox mount namespace\n(<xref href=\"Mauve.Storage.MountPlan.ApplyTo(Mauve.Sandbox.SandboxBuilder)\" data-throw-if-not-resolved=\"false\"></xref>) or mounted directly by root callers (<xref href=\"Mauve.Storage.ActiveSnapshot.MountAsync(System.String%2cMauve.Storage.MountPlanOptions%2cSystem.Threading.CancellationToken)\" data-throw-if-not-resolved=\"false\"></xref>).\nA plan is valid only while the snapshot is alive (protected by its lease or reference).</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.MountPlanKind.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.MountPlanKind.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.MountPlanKind",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.MountPlanKind.yml\" sourcestartlinenumber=\"1\">How a <xref href=\"Mauve.Storage.MountPlan\" data-throw-if-not-resolved=\"false\"></xref> mounts a snapshot root.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.MountPlanOptions.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.MountPlanOptions.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.MountPlanOptions",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.MountPlanOptions.yml\" sourcestartlinenumber=\"1\">Options for <xref href=\"Mauve.Storage.ActiveSnapshot.GetMountPlan(Mauve.Storage.MountPlanOptions)\" data-throw-if-not-resolved=\"false\"></xref> and <xref href=\"Mauve.Storage.ViewSnapshot.GetMountPlan(Mauve.Storage.MountPlanOptions)\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.MountedRootFs.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.MountedRootFs.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.MountedRootFs",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.MountedRootFs.yml\" sourcestartlinenumber=\"1\">A mounted snapshot root filesystem; disposing it detaches the mount.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.Oci.ChainId.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.Oci.ChainId.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.Oci.ChainId",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.Oci.ChainId.yml\" sourcestartlinenumber=\"1\">The OCI chain ID of a layer stack: <code>ChainID(L0) = DiffID(L0)</code> and\n<code>ChainID(L0..Ln) = sha256(ChainID(L0..Ln-1) + &quot; &quot; + DiffID(Ln))</code>. Identical stacks share one\ncommitted snapshot in an <xref href=\"Mauve.Storage.Oci.OciLayerStore\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.Oci.DiffId.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.Oci.DiffId.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.Oci.DiffId",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.Oci.DiffId.yml\" sourcestartlinenumber=\"1\">The digest of an uncompressed layer tar stream (OCI <code>rootfs.diff_ids</code>).</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.Oci.IBlobRangeSource.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.Oci.IBlobRangeSource.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.Oci.IBlobRangeSource",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.Oci.IBlobRangeSource.yml\" sourcestartlinenumber=\"1\">Random-access reads of a remote blob, used by lazy materialization (PLANNED).</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.Oci.OciCommitOptions.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.Oci.OciCommitOptions.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.Oci.OciCommitOptions",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.Oci.OciCommitOptions.yml\" sourcestartlinenumber=\"1\">Options for <xref href=\"Mauve.Storage.Oci.OciLayerStore.CommitAsync(Mauve.Storage.ActiveSnapshot%2cMauve.Storage.Oci.OciCommitOptions%2cMauve.Storage.Lease%2cSystem.Threading.CancellationToken)\" data-throw-if-not-resolved=\"false\"></xref> and <xref href=\"Mauve.Storage.Oci.OciLayerStore.ExportDiffAsync(Mauve.Storage.SnapshotKey%2cSystem.IO.Stream%2cMauve.Storage.Oci.OciCommitOptions%2cSystem.Threading.CancellationToken)\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.Oci.OciCommitResult.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.Oci.OciCommitResult.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.Oci.OciCommitResult",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.Oci.OciCommitResult.yml\" sourcestartlinenumber=\"1\">The result of <xref href=\"Mauve.Storage.Oci.OciLayerStore.CommitAsync(Mauve.Storage.ActiveSnapshot%2cMauve.Storage.Oci.OciCommitOptions%2cMauve.Storage.Lease%2cSystem.Threading.CancellationToken)\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.Oci.OciCompression.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.Oci.OciCompression.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.Oci.OciCompression",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.Oci.OciCompression.yml\" sourcestartlinenumber=\"1\">The compression of an OCI layer blob.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.Oci.OciIdShift.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.Oci.OciIdShift.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.Oci.OciIdShift",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.Oci.OciIdShift.yml\" sourcestartlinenumber=\"1\">Maps layer user and group IDs into a host range: ID <code>n</code> becomes <code>HostBase + n</code>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.Oci.OciLayerDescriptor.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.Oci.OciLayerDescriptor.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.Oci.OciLayerDescriptor",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.Oci.OciLayerDescriptor.yml\" sourcestartlinenumber=\"1\">An OCI layer descriptor. The blob must already be in the store's <xref href=\"Mauve.Storage.BlobStore\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.Oci.OciLayerLimits.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.Oci.OciLayerLimits.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.Oci.OciLayerLimits",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.Oci.OciLayerLimits.yml\" sourcestartlinenumber=\"1\">Resource limits applied while unpacking one layer.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.Oci.OciLayerStore.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.Oci.OciLayerStore.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.Oci.OciLayerStore",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.Oci.OciLayerStore.yml\" sourcestartlinenumber=\"1\">OCI layers on top of a <xref href=\"Mauve.Storage.StorageStore\" data-throw-if-not-resolved=\"false\"></xref>: unpacks layer blobs into committed snapshots shared\nby <xref href=\"Mauve.Storage.Oci.ChainId\" data-throw-if-not-resolved=\"false\"></xref>, creates writable container snapshots on top of them, and commits containers\nback to OCI layer blobs.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.Oci.OciMaterialization.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.Oci.OciMaterialization.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.Oci.OciMaterialization",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.Oci.OciMaterialization.yml\" sourcestartlinenumber=\"1\">When layer content is materialized.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.Oci.OciMediaTypes.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.Oci.OciMediaTypes.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.Oci.OciMediaTypes",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.Oci.OciMediaTypes.yml\" sourcestartlinenumber=\"1\">OCI and Docker layer media types understood by <xref href=\"Mauve.Storage.Oci.OciLayerStore\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.Oci.OciSymlinkPolicy.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.Oci.OciSymlinkPolicy.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.Oci.OciSymlinkPolicy",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.Oci.OciSymlinkPolicy.yml\" sourcestartlinenumber=\"1\">How symbolic link targets are stored.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.Oci.OciUnpackOptions.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.Oci.OciUnpackOptions.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.Oci.OciUnpackOptions",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.Oci.OciUnpackOptions.yml\" sourcestartlinenumber=\"1\">Options for <xref href=\"Mauve.Storage.Oci.OciLayerStore.UnpackAsync(System.Collections.Generic.IReadOnlyList%7bMauve.Storage.Oci.OciLayerDescriptor%7d%2cMauve.Storage.Oci.OciUnpackOptions%2cMauve.Storage.Lease%2cSystem.Threading.CancellationToken)\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.Oci.OciUnpackPolicy.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.Oci.OciUnpackPolicy.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.Oci.OciUnpackPolicy",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.Oci.OciUnpackPolicy.yml\" sourcestartlinenumber=\"1\">How an OCI layer tar stream is applied to a snapshot.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.Oci.UnpackedImage.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.Oci.UnpackedImage.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.Oci.UnpackedImage",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.Oci.UnpackedImage.yml\" sourcestartlinenumber=\"1\">The result of <xref href=\"Mauve.Storage.Oci.OciLayerStore.UnpackAsync(System.Collections.Generic.IReadOnlyList%7bMauve.Storage.Oci.OciLayerDescriptor%7d%2cMauve.Storage.Oci.OciUnpackOptions%2cMauve.Storage.Lease%2cSystem.Threading.CancellationToken)\" data-throw-if-not-resolved=\"false\"></xref>; every chain snapshot is protected by the caller's lease.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.Oci.UnpackedLayer.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.Oci.UnpackedLayer.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.Oci.UnpackedLayer",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.Oci.UnpackedLayer.yml\" sourcestartlinenumber=\"1\">One layer of an <xref href=\"Mauve.Storage.Oci.UnpackedImage\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.Oci.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.Oci.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.Oci",
+      "Summary": null
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.Overlay.OverlayBackend.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.Overlay.OverlayBackend.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.Overlay.OverlayBackend",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.Overlay.OverlayBackend.yml\" sourcestartlinenumber=\"1\">The overlayfs storage backend. Each snapshot stores only its own changes (a delta tree with\noverlay whiteouts and opaque markers); writable snapshots are mounted as an overlay of the\ncommitted ancestors with the snapshot's tree as the upper directory.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.Overlay.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.Overlay.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.Overlay",
+      "Summary": null
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.OwnershipMode.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.OwnershipMode.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.OwnershipMode",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.OwnershipMode.yml\" sourcestartlinenumber=\"1\">How a <xref href=\"Mauve.Storage.SnapshotWriter\" data-throw-if-not-resolved=\"false\"></xref> applies entry ownership.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.ParentSymlinkPolicy.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.ParentSymlinkPolicy.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.ParentSymlinkPolicy",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.ParentSymlinkPolicy.yml\" sourcestartlinenumber=\"1\">How a <xref href=\"Mauve.Storage.SnapshotWriter\" data-throw-if-not-resolved=\"false\"></xref> treats symbolic links in the parent components of an entry path.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.PinnedSnapshotMountPlan.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.PinnedSnapshotMountPlan.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.PinnedSnapshotMountPlan",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.PinnedSnapshotMountPlan.yml\" sourcestartlinenumber=\"1\">An active-snapshot or committed-view mount plan with owned directory handles. The snapshot and\nstore must remain alive until sandbox execution and this plan's disposal complete.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.PrepareOptions.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.PrepareOptions.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.PrepareOptions",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.PrepareOptions.yml\" sourcestartlinenumber=\"1\">Options for <xref href=\"Mauve.Storage.SnapshotStore.PrepareAsync(Mauve.Storage.SnapshotKey%2cSystem.Nullable%7bMauve.Storage.SnapshotKey%7d%2cMauve.Storage.PrepareOptions%2cMauve.Storage.Lease%2cSystem.Threading.CancellationToken)\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.ReferenceInfo.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.ReferenceInfo.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.ReferenceInfo",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.ReferenceInfo.yml\" sourcestartlinenumber=\"1\">A named reference.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.ReferenceName.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.ReferenceName.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.ReferenceName",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.ReferenceName.yml\" sourcestartlinenumber=\"1\">A validated reference (GC root) name, using the same grammar as <xref href=\"Mauve.Storage.SnapshotKey\" data-throw-if-not-resolved=\"false\"></xref>,\nfor example <code>fleet/generation/42</code>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.ReferenceStore.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.ReferenceStore.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.ReferenceStore",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.ReferenceStore.yml\" sourcestartlinenumber=\"1\">Named garbage-collection roots (for example <code>fleet/generation/42</code> to a container snapshot).\nUpdates are atomic: a reference always names either its old or its new target.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.ReferenceTarget.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.ReferenceTarget.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.ReferenceTarget",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.ReferenceTarget.yml\" sourcestartlinenumber=\"1\">The target of a reference: exactly one of a snapshot key or a blob digest.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.Reflink.ReflinkBackend.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.Reflink.ReflinkBackend.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.Reflink.ReflinkBackend",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.Reflink.ReflinkBackend.yml\" sourcestartlinenumber=\"1\">The reflink storage backend. Each snapshot holds a complete tree; children are created by\nwalking the parent tree and cloning file data with <code>FICLONE</code>, so file contents share\nextents until modified.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.Reflink.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.Reflink.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.Reflink",
+      "Summary": null
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.SnapshotChange.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.SnapshotChange.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.SnapshotChange",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.SnapshotChange.yml\" sourcestartlinenumber=\"1\">One change between a snapshot and its parent.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.SnapshotChangeKind.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.SnapshotChangeKind.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.SnapshotChangeKind",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.SnapshotChangeKind.yml\" sourcestartlinenumber=\"1\">The kind of a <xref href=\"Mauve.Storage.SnapshotChange\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.SnapshotDiff.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.SnapshotDiff.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.SnapshotDiff",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.SnapshotDiff.yml\" sourcestartlinenumber=\"1\">Enumerates the changes a snapshot makes to its parent in deterministic depth-first, ordinal order:\nwithin a directory, deletions precede additions, and a directory precedes its contents. The snapshot\nmust not be written while the diff is read. Dispose to release descriptors.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.SnapshotEntryType.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.SnapshotEntryType.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.SnapshotEntryType",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.SnapshotEntryType.yml\" sourcestartlinenumber=\"1\">The type of a changed entry.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.SnapshotInfo.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.SnapshotInfo.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.SnapshotInfo",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.SnapshotInfo.yml\" sourcestartlinenumber=\"1\">Snapshot metadata.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.SnapshotKey.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.SnapshotKey.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.SnapshotKey",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.SnapshotKey.yml\" sourcestartlinenumber=\"1\">A validated snapshot key. Keys are 1-200 characters of <code>[A-Za-z0-9._:@+=-]</code> separated by\n<code>/</code>; empty, <code>.</code>, and <code>..</code> segments are rejected. Keys are unique across active,\ncommitted, and view snapshots. The <code>oci/</code> prefix is reserved for <code>Mauve.Storage.Oci</code>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.SnapshotKind.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.SnapshotKind.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.SnapshotKind",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.SnapshotKind.yml\" sourcestartlinenumber=\"1\">The lifecycle state of a snapshot.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.SnapshotNodeType.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.SnapshotNodeType.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.SnapshotNodeType",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.SnapshotNodeType.yml\" sourcestartlinenumber=\"1\">The type of a special file created by <xref href=\"Mauve.Storage.SnapshotWriter.CreateNode(System.String%2cMauve.Storage.SnapshotNodeType%2cSystem.UInt32%2cSystem.UInt32%2cMauve.Storage.FileMetadata)\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.SnapshotReadEntry.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.SnapshotReadEntry.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.SnapshotReadEntry",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.SnapshotReadEntry.yml\" sourcestartlinenumber=\"1\">Metadata of an entry in a committed snapshot.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.SnapshotReader.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.SnapshotReader.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.SnapshotReader",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.SnapshotReader.yml\" sourcestartlinenumber=\"1\">Bounded, contained reads from a committed snapshot. The store must\nremain open until this reader is disposed. The reader owns a separate lease.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.SnapshotStore.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.SnapshotStore.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.SnapshotStore",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.SnapshotStore.yml\" sourcestartlinenumber=\"1\">Typed snapshot management in the style of a containerd snapshotter: writable <em>active</em>\nsnapshots are prepared on a committed parent, written, and committed to new immutable keys.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.SnapshotUsage.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.SnapshotUsage.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.SnapshotUsage",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.SnapshotUsage.yml\" sourcestartlinenumber=\"1\">Byte usage of a snapshot.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.SnapshotWriter.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.SnapshotWriter.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.SnapshotWriter",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.SnapshotWriter.yml\" sourcestartlinenumber=\"1\">Applies OCI layer semantics to an <xref href=\"Mauve.Storage.ActiveSnapshot\" data-throw-if-not-resolved=\"false\"></xref>: entries replace what lower layers\ncontain, <xref href=\"Mauve.Storage.SnapshotWriter.Whiteout(System.String)\" data-throw-if-not-resolved=\"false\"></xref> hides a lower entry, and <xref href=\"Mauve.Storage.SnapshotWriter.MarkOpaque(System.String)\" data-throw-if-not-resolved=\"false\"></xref> hides the lower\ncontents of a directory. Entries written in this writer are never hidden by its own whiteouts.\nPaths are relative and normalized (<code>usr/bin/env</code>); the empty path is the root directory.\nCall <xref href=\"Mauve.Storage.SnapshotWriter.Complete\" data-throw-if-not-resolved=\"false\"></xref> before committing.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.SnapshotWriterOptions.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.SnapshotWriterOptions.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.SnapshotWriterOptions",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.SnapshotWriterOptions.yml\" sourcestartlinenumber=\"1\">Options for <xref href=\"Mauve.Storage.ActiveSnapshot.OpenWriter(Mauve.Storage.SnapshotWriterOptions)\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.StorageBackendFactory.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.StorageBackendFactory.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.StorageBackendFactory",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.StorageBackendFactory.yml\" sourcestartlinenumber=\"1\">A storage backend implementation. The set of backends is closed: use\n<code>OverlayBackend.Factory</code>, <code>BtrfsBackend.Factory</code>, or <code>ReflinkBackend.Factory</code>\nfrom the corresponding <code>Mauve.Storage.*</code> package.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.StorageBackendInfo.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.StorageBackendInfo.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.StorageBackendInfo",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.StorageBackendInfo.yml\" sourcestartlinenumber=\"1\">The opened backend and its capabilities.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.StorageBackendKind.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.StorageBackendKind.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.StorageBackendKind",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.StorageBackendKind.yml\" sourcestartlinenumber=\"1\">Storage backend selection.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.StorageCapabilities.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.StorageCapabilities.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.StorageCapabilities",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.StorageCapabilities.yml\" sourcestartlinenumber=\"1\">Capabilities of the opened backend on the store filesystem.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.StorageErrorCodeDefinition.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.StorageErrorCodeDefinition.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.StorageErrorCodeDefinition",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.StorageErrorCodeDefinition.yml\" sourcestartlinenumber=\"1\">A catalogued Mauve.Storage diagnostic.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.StorageErrorCodes.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.StorageErrorCodes.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.StorageErrorCodes",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.StorageErrorCodes.yml\" sourcestartlinenumber=\"1\">Stable <code>MS-STORAGE-NNNN</code> diagnostic codes (FEAT-21).</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.StorageException.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.StorageException.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.StorageException",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.StorageException.yml\" sourcestartlinenumber=\"1\">A storage failure with its stable <code>MS-STORAGE-NNNN</code> diagnostic code.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.StorageIdentity.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.StorageIdentity.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.StorageIdentity",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.StorageIdentity.yml\" sourcestartlinenumber=\"1\">The privilege model of the calling process.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.StorageMetrics.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.StorageMetrics.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.StorageMetrics",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.StorageMetrics.yml\" sourcestartlinenumber=\"1\">Mauve.Storage instrumentation (<code>Mauve.Storage</code> meter).</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.StorageStore.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.StorageStore.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.StorageStore",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.StorageStore.yml\" sourcestartlinenumber=\"1\">A shared, crash-consistent store of blobs and snapshots rooted at one directory.\nSeveral processes may open the same root; they coordinate with <code>flock</code> on <code>&lt;root&gt;/.lock</code>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.StorageStoreOptions.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.StorageStoreOptions.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.StorageStoreOptions",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.StorageStoreOptions.yml\" sourcestartlinenumber=\"1\">Options for <xref href=\"Mauve.Storage.StorageStore.OpenAsync(Mauve.Storage.StorageStoreOptions%2cMicrosoft.Extensions.Logging.ILoggerFactory%2cSystem.Threading.CancellationToken)\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.StoreUsage.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.StoreUsage.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.StoreUsage",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.StoreUsage.yml\" sourcestartlinenumber=\"1\">Store space usage.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.TreeFormat.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.TreeFormat.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.TreeFormat",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.TreeFormat.yml\" sourcestartlinenumber=\"1\">How a backend materializes snapshot trees.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.ViewSnapshot.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.ViewSnapshot.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage.ViewSnapshot",
+      "Summary": "<p sourcefile=\"api/Mauve.Storage.ViewSnapshot.yml\" sourcestartlinenumber=\"1\">A read-only view of a committed snapshot. Disposing it removes the view.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Storage.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Storage.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Storage",
+      "Summary": null
+    },
+    {
+      "type": "Toc",
+      "source_relative_path": "api/toc.yml",
+      "output": {
+        ".json": {
+          "relative_path": "api/toc.json"
+        },
+        ".html": {
+          "relative_path": "api/toc.html"
+        }
+      },
+      "version": ""
+    },
+    {
+      "type": "Conceptual",
+      "source_relative_path": "docs/ERROR_CODES.md",
+      "output": {
+        ".html": {
+          "relative_path": "docs/ERROR_CODES.html"
+        }
+      },
+      "version": ""
+    },
+    {
+      "type": "Conceptual",
+      "source_relative_path": "index.md",
+      "output": {
+        ".html": {
+          "relative_path": "index.html"
+        }
+      },
+      "version": ""
+    },
+    {
+      "type": "Resource",
+      "source_relative_path": "llms-full.txt",
+      "output": {
+        "resource": {
+          "relative_path": "llms-full.txt"
+        }
+      },
+      "version": ""
+    },
+    {
+      "type": "Resource",
+      "source_relative_path": "llms.txt",
+      "output": {
+        "resource": {
+          "relative_path": "llms.txt"
+        }
+      },
+      "version": ""
+    },
+    {
+      "type": "Toc",
+      "source_relative_path": "toc.yml",
+      "output": {
+        ".json": {
+          "relative_path": "toc.json"
+        },
+        ".html": {
+          "relative_path": "toc.html"
+        }
+      },
+      "version": ""
+    }
+  ],
+  "groups": [
+    {
+      "xrefmap": "xrefmap.yml"
+    }
+  ]
+}
