@@ -11,7 +11,7 @@ engine.
 - Feature overview: [FEATURES.md](FEATURES.md)
 - Changelog: [CHANGELOG.md](CHANGELOG.md)
 - Diagnostic codes: [docs/ERROR_CODES.md](docs/ERROR_CODES.md)
-- Requirements: [FEAT-21](https://github.com/mauve/Mauve.Storage/blob/c01bfb11abcd62f7bded27ed5b79dec101b77262/docs/Requirements/FEAT-21-Mauve-Storage.md)
+- Requirements: [FEAT-21](https://github.com/mauve/Mauve.Storage/blob/v0.1.0/docs/Requirements/FEAT-21-Mauve-Storage.md)
 
 ## Packages
 
@@ -30,7 +30,7 @@ dotnet add package Mauve.Storage.Overlay
 
 Mauve.Storage targets .NET 10 on Linux. It depends on the BCL,
 `Microsoft.Extensions.Logging.Abstractions`, [`Mauve.Sandbox`](https://github.com/mauve/Mauve.Sandbox)
-and a pinned, statically linked libzstd. The [package README](https://github.com/mauve/Mauve.Storage/blob/c01bfb11abcd62f7bded27ed5b79dec101b77262/src/Mauve.Storage/README.md)
+and a pinned, statically linked libzstd. The [package README](https://github.com/mauve/Mauve.Storage/blob/v0.1.0/src/Mauve.Storage/README.md)
 has concepts, examples, unpack policies and rootless setup.
 
 ## Build and test
@@ -45,10 +45,10 @@ dotnet test Mauve.Storage.slnx -c Release --no-build
 
 Overlay, btrfs, XFS, rootless and privileged lanes are environment-gated and
 reported as skipped when unavailable; see
-[docs/validation-targets.md](https://github.com/mauve/Mauve.Storage/blob/c01bfb11abcd62f7bded27ed5b79dec101b77262/docs/validation-targets.md) and
-[docs/validation-gaps.md](https://github.com/mauve/Mauve.Storage/blob/c01bfb11abcd62f7bded27ed5b79dec101b77262/docs/validation-gaps.md). Contributions: see
-[CONTRIBUTING.md](https://github.com/mauve/Mauve.Storage/blob/c01bfb11abcd62f7bded27ed5b79dec101b77262/CONTRIBUTING.md). Releases: see [docs/RELEASING.md](https://github.com/mauve/Mauve.Storage/blob/c01bfb11abcd62f7bded27ed5b79dec101b77262/docs/RELEASING.md).
+[docs/validation-targets.md](https://github.com/mauve/Mauve.Storage/blob/v0.1.0/docs/validation-targets.md) and
+[docs/validation-gaps.md](https://github.com/mauve/Mauve.Storage/blob/v0.1.0/docs/validation-gaps.md). Contributions: see
+[CONTRIBUTING.md](https://github.com/mauve/Mauve.Storage/blob/v0.1.0/CONTRIBUTING.md). Releases: see [docs/RELEASING.md](https://github.com/mauve/Mauve.Storage/blob/v0.1.0/docs/RELEASING.md).
 
 ## License
 
-MIT, see [LICENSE](https://github.com/mauve/Mauve.Storage/blob/c01bfb11abcd62f7bded27ed5b79dec101b77262/LICENSE).
+MIT, see [LICENSE](https://github.com/mauve/Mauve.Storage/blob/v0.1.0/LICENSE).

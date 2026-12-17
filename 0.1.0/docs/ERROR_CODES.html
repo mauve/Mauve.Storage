@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Mauve.Storage diagnostic codes | Mauve.Storage </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Mauve.Storage diagnostic codes | Mauve.Storage ">
+      
+      
+      <link rel="icon" href="../favicon.ico">
+      <link rel="stylesheet" href="../public/docfx.min.css">
+      <link rel="stylesheet" href="../public/main.css">
+      <meta name="docfx:navrel" content="../toc.html">
+      <meta name="docfx:tocrel" content="../toc.html">
+      
+      <meta name="docfx:rel" content="../">
+      
+      
+      
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../index.html">
+            <img id="logo" class="svg" src="../logo.svg" alt="Mauve.Storage">
+            Mauve.Storage
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+
+      <div class="content">
+        <div class="actionbar">
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="">
+<h1 id="mauvestorage-diagnostic-codes">Mauve.Storage diagnostic codes</h1>
+
+<p>Every visible Mauve.Storage warning or error carries a stable <code>MS-STORAGE-NNNN</code> code. Codes <code>0001</code>–<code>0099</code> are runtime diagnostics catalogued in <code>StorageErrorCodes</code> (<code>Definitions</code>); codes <code>01xx</code> are emitted by the repository's build and verification scripts. Codes are never reused.</p>
+<h2 id="runtime-diagnostics">Runtime diagnostics</h2>
+<table>
+<thead>
+<tr>
+<th>Code</th>
+<th>Severity</th>
+<th>Requirement</th>
+<th>Meaning</th>
+<th>Operator action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>MS-STORAGE-0001</code></td>
+<td>Error</td>
+<td>FEAT-21-003</td>
+<td>The storage root, layout, backend record, or store lock could not be opened.</td>
+<td>Check that the root exists on a supported local filesystem, is writable by the caller, and was created by the same backend and format version.</td>
+</tr>
+<tr>
+<td><code>MS-STORAGE-0002</code></td>
+<td>Error</td>
+<td>FEAT-21-004</td>
+<td>The selected storage backend or a requested capability is not supported by the host or the store filesystem.</td>
+<td>Select a backend whose probe succeeds, move the store to a supporting filesystem, or remove the unsupported request.</td>
+</tr>
+<tr>
+<td><code>MS-STORAGE-0003</code></td>
+<td>Error</td>
+<td>FEAT-21-002</td>
+<td>Content did not match its expected digest, diff ID, or size, so it was not published.</td>
+<td>Re-fetch the content from a trusted source; the store was left unchanged.</td>
+</tr>
+<tr>
+<td><code>MS-STORAGE-0004</code></td>
+<td>Error</td>
+<td>FEAT-21-005</td>
+<td>A requested blob, snapshot, or reference does not exist in the store.</td>
+<td>Ingest or unpack the content first, or correct the requested key.</td>
+</tr>
+<tr>
+<td><code>MS-STORAGE-0005</code></td>
+<td>Error</td>
+<td>FEAT-21-005</td>
+<td>A snapshot key or reference name already exists.</td>
+<td>Choose a unique key, or remove the existing entry when it is no longer used.</td>
+</tr>
+<tr>
+<td><code>MS-STORAGE-0006</code></td>
+<td>Error</td>
+<td>FEAT-21-014</td>
+<td>A snapshot or blob is still a parent, referenced, leased, or mounted, so it was not removed.</td>
+<td>Remove dependent snapshots, references, leases, and mounts first.</td>
+</tr>
+<tr>
+<td><code>MS-STORAGE-0007</code></td>
+<td>Error</td>
+<td>FEAT-21-011</td>
+<td>Layer content or a snapshot pin was rejected by validation or path containment rules.</td>
+<td>Inspect the reported entry or snapshot; use trusted storage and a compliant image or an explicitly reviewed unpack policy.</td>
+</tr>
+<tr>
+<td><code>MS-STORAGE-0008</code></td>
+<td>Error</td>
+<td>FEAT-21-011</td>
+<td>Layer content or storage inventory exceeded a configured size, entry count, or path length limit.</td>
+<td>Use a smaller image or reduce the store inventory; raise configurable limits only after review.</td>
+</tr>
+<tr>
+<td><code>MS-STORAGE-0009</code></td>
+<td>Error</td>
+<td>FEAT-21-015</td>
+<td>A quota was requested but the store filesystem cannot enforce it (missing project quota or qgroup support, or rootless mode).</td>
+<td>Format the filesystem with project quota support, enable btrfs quotas, run as root, or remove the quota request.</td>
+</tr>
+<tr>
+<td><code>MS-STORAGE-0010</code></td>
+<td>Error</td>
+<td>FEAT-21-003</td>
+<td>A storage filesystem operation failed; the detail includes the operation and errno.</td>
+<td>Inspect the errno and free space, fix the host condition, and retry.</td>
+</tr>
+<tr>
+<td><code>MS-STORAGE-0011</code></td>
+<td>Information</td>
+<td>FEAT-21-014</td>
+<td>Garbage collection completed and reports reclaimed blobs, snapshots, and bytes.</td>
+<td>No action required.</td>
+</tr>
+<tr>
+<td><code>MS-STORAGE-0012</code></td>
+<td>Warning</td>
+<td>FEAT-21-003</td>
+<td>An incomplete or corrupt store entry was discarded during open or garbage collection.</td>
+<td>No action required unless repeated; repeated discards indicate crashes or disk faults.</td>
+</tr>
+<tr>
+<td><code>MS-STORAGE-0013</code></td>
+<td>Error</td>
+<td>FEAT-21-019</td>
+<td>Lazy materialization was requested but is not implemented.</td>
+<td>Pull and unpack the full layer instead.</td>
+</tr>
+<tr>
+<td><code>MS-STORAGE-0014</code></td>
+<td>Error</td>
+<td>FEAT-21-017</td>
+<td>A snapshot mount could not be created or removed.</td>
+<td>Inspect the errno; ensure the caller has mount privileges in its mount namespace and that the backend filesystem supports the mount.</td>
+</tr>
+<tr>
+<td><code>MS-STORAGE-0015</code></td>
+<td>Error</td>
+<td>FEAT-21-007</td>
+<td>A snapshot chain exceeded the backend's maximum layer depth.</td>
+<td>Flatten the image or reduce its layer count.</td>
+</tr>
+<tr>
+<td><code>MS-STORAGE-0016</code></td>
+<td>Information</td>
+<td>FEAT-21-010</td>
+<td>A layer was unpacked into a committed snapshot.</td>
+<td>No action required.</td>
+</tr>
+<tr>
+<td><code>MS-STORAGE-0017</code></td>
+<td>Error</td>
+<td>FEAT-21-012</td>
+<td>Compressed content could not be decompressed or used an unsupported media type.</td>
+<td>Use a gzip, zstd, or uncompressed tar layer and verify the blob.</td>
+</tr>
+<tr>
+<td><code>MS-STORAGE-0018</code></td>
+<td>Warning</td>
+<td>FEAT-21-014</td>
+<td>Garbage collection could not reach the configured free-space or size target because all remaining content is in use.</td>
+<td>Release references or leases, or increase store capacity.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="build-and-verification-diagnostics">Build and verification diagnostics</h2>
+<table>
+<thead>
+<tr>
+<th>Code</th>
+<th>Severity</th>
+<th>Requirement</th>
+<th>Meaning</th>
+<th>Operator action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>MS-STORAGE-0101</code></td>
+<td>Error</td>
+<td>FEAT-21-012</td>
+<td>A repository script or helper was invoked with missing or invalid arguments.</td>
+<td>Read the printed usage line and rerun with the documented arguments.</td>
+</tr>
+<tr>
+<td><code>MS-STORAGE-0102</code></td>
+<td>Error</td>
+<td>FEAT-21-012</td>
+<td>A required command or the zstd static library is missing for the libzstd build or a Native AOT publish.</td>
+<td>Install the listed commands, or pass <code>MauveZstdStaticLibrary</code> for musl publishes.</td>
+</tr>
+<tr>
+<td><code>MS-STORAGE-0103</code></td>
+<td>Error</td>
+<td>FEAT-21-012</td>
+<td>A fetched libzstd source tarball does not match its pinned SHA-256 in <code>eng/versions.env</code>.</td>
+<td>Delete the cached tarball and refetch; never bypass the pin.</td>
+</tr>
+<tr>
+<td><code>MS-STORAGE-0104</code></td>
+<td>Error</td>
+<td>FEAT-21-012</td>
+<td>The libzstd build or Native AOT link was asked for an unsupported runtime identifier.</td>
+<td>Use a supported <code>linux-x64</code>, <code>linux-arm64</code>, <code>linux-musl-x64</code> or <code>linux-musl-arm64</code> identifier.</td>
+</tr>
+<tr>
+<td><code>MS-STORAGE-0105</code></td>
+<td>Error</td>
+<td>FEAT-21-016</td>
+<td>The caller lacks at least 65535 subordinate ids in <code>/etc/subuid</code> and <code>/etc/subgid</code> for the mapped-userns helper.</td>
+<td>Provision the allocation for the caller in both files and retry.</td>
+</tr>
+</tbody>
+</table>
+
+</article>
+
+
+        <div class="next-article d-print-none border-top" id="nextArticle"></div>
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          Mauve.Storage documentation
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

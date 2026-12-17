@@ -1,12 +1,12 @@
 # Mauve.Storage features
 
 This guide is the feature overview for Mauve.Storage. Each section names the
-owning requirement in [FEAT-21](https://github.com/mauve/Mauve.Storage/blob/c01bfb11abcd62f7bded27ed5b79dec101b77262/docs/Requirements/FEAT-21-Mauve-Storage.md) and
+owning requirement in [FEAT-21](https://github.com/mauve/Mauve.Storage/blob/v0.1.0/docs/Requirements/FEAT-21-Mauve-Storage.md) and
 its evidence status. **IMPLEMENTED** items are covered by portable tests;
 **PROTECTED/ENVIRONMENT-GATED** items are evidence only where the named lane
 ran (overlayfs, btrfs, XFS, rootless or privileged); **PLANNED** items do not
 exist yet. Per-requirement evidence is in
-[docs/validation-gaps.md](https://github.com/mauve/Mauve.Storage/blob/c01bfb11abcd62f7bded27ed5b79dec101b77262/docs/validation-gaps.md). Installation is described
+[docs/validation-gaps.md](https://github.com/mauve/Mauve.Storage/blob/v0.1.0/docs/validation-gaps.md). Installation is described
 in the [README](index.md#packages); diagnostics are in
 [ERROR_CODES.md](docs/ERROR_CODES.md).
 
@@ -76,4 +76,4 @@ FEAT-21-031 to FEAT-21-034). **IMPLEMENTED.**
   `MauveZstdStaticLibrary`.
 - Delta-tree entry handles are not supported.
 - Shipping libzstd inside the NuGet packages for consumer Native AOT publishes
-  is **PLANNED**; see [docs/RELEASING.md](https://github.com/mauve/Mauve.Storage/blob/c01bfb11abcd62f7bded27ed5b79dec101b77262/docs/RELEASING.md).
+  is **PLANNED**; see [docs/RELEASING.md](https://github.com/mauve/Mauve.Storage/blob/v0.1.0/docs/RELEASING.md).

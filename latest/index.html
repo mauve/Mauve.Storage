@@ -43,7 +43,7 @@
         document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
       </script>
 
-  <link rel="canonical" href="https://mauve.github.io/Mauve.Storage/main/index.html">
+  <link rel="canonical" href="https://mauve.github.io/Mauve.Storage/0.1.0/index.html">
 </head>
 
   <body class="tex2jax_ignore" data-layout="" data-yaml-mime="">
@@ -91,7 +91,7 @@ engine.</p>
 <li>Feature overview: <a href="FEATURES.html">FEATURES.md</a></li>
 <li>Changelog: <a href="CHANGELOG.html">CHANGELOG.md</a></li>
 <li>Diagnostic codes: <a href="docs/ERROR_CODES.html">docs/ERROR_CODES.md</a></li>
-<li>Requirements: <a href="https://github.com/mauve/Mauve.Storage/blob/c01bfb11abcd62f7bded27ed5b79dec101b77262/docs/Requirements/FEAT-21-Mauve-Storage.md">FEAT-21</a></li>
+<li>Requirements: <a href="https://github.com/mauve/Mauve.Storage/blob/v0.1.0/docs/Requirements/FEAT-21-Mauve-Storage.md">FEAT-21</a></li>
 </ul>
 <h2 id="packages">Packages</h2>
 <table>
@@ -129,7 +129,7 @@ dotnet add package Mauve.Storage.Overlay
 </code></pre>
 <p>Mauve.Storage targets .NET 10 on Linux. It depends on the BCL,
 <code>Microsoft.Extensions.Logging.Abstractions</code>, <a href="https://github.com/mauve/Mauve.Sandbox"><code>Mauve.Sandbox</code></a>
-and a pinned, statically linked libzstd. The <a href="https://github.com/mauve/Mauve.Storage/blob/c01bfb11abcd62f7bded27ed5b79dec101b77262/src/Mauve.Storage/README.md">package README</a>
+and a pinned, statically linked libzstd. The <a href="https://github.com/mauve/Mauve.Storage/blob/v0.1.0/src/Mauve.Storage/README.md">package README</a>
 has concepts, examples, unpack policies and rootless setup.</p>
 <h2 id="build-and-test">Build and test</h2>
 <p>The repository uses the .NET 11 SDK (<code>global.json</code>).</p>
@@ -139,11 +139,11 @@ dotnet test Mauve.Storage.slnx -c Release --no-build
 </code></pre>
 <p>Overlay, btrfs, XFS, rootless and privileged lanes are environment-gated and
 reported as skipped when unavailable; see
-<a href="https://github.com/mauve/Mauve.Storage/blob/c01bfb11abcd62f7bded27ed5b79dec101b77262/docs/validation-targets.md">docs/validation-targets.md</a> and
-<a href="https://github.com/mauve/Mauve.Storage/blob/c01bfb11abcd62f7bded27ed5b79dec101b77262/docs/validation-gaps.md">docs/validation-gaps.md</a>. Contributions: see
-<a href="https://github.com/mauve/Mauve.Storage/blob/c01bfb11abcd62f7bded27ed5b79dec101b77262/CONTRIBUTING.md">CONTRIBUTING.md</a>. Releases: see <a href="https://github.com/mauve/Mauve.Storage/blob/c01bfb11abcd62f7bded27ed5b79dec101b77262/docs/RELEASING.md">docs/RELEASING.md</a>.</p>
+<a href="https://github.com/mauve/Mauve.Storage/blob/v0.1.0/docs/validation-targets.md">docs/validation-targets.md</a> and
+<a href="https://github.com/mauve/Mauve.Storage/blob/v0.1.0/docs/validation-gaps.md">docs/validation-gaps.md</a>. Contributions: see
+<a href="https://github.com/mauve/Mauve.Storage/blob/v0.1.0/CONTRIBUTING.md">CONTRIBUTING.md</a>. Releases: see <a href="https://github.com/mauve/Mauve.Storage/blob/v0.1.0/docs/RELEASING.md">docs/RELEASING.md</a>.</p>
 <h2 id="license">License</h2>
-<p>MIT, see <a href="https://github.com/mauve/Mauve.Storage/blob/c01bfb11abcd62f7bded27ed5b79dec101b77262/LICENSE">LICENSE</a>.</p>
+<p>MIT, see <a href="https://github.com/mauve/Mauve.Storage/blob/v0.1.0/LICENSE">LICENSE</a>.</p>
 
 </article>
 

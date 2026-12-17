@@ -2,7 +2,7 @@
 
 > Mauve.Storage is a NativeAOT-compatible Linux storage library for .NET 10. It stores OCI image content: digest-verified blobs, shared read-only layer snapshots, and writable container root filesystems on overlayfs, btrfs or reflink file systems, with commit, diff export, references, leases and garbage collection.
 
-This file is for AI coding agents. Read the rules below before writing or reviewing code that uses Mauve.Storage. The linked pages describe the same version as this file. A single-file version with full guides and an API summary is available as [llms-full.txt](https://mauve.github.io/Mauve.Storage/main/llms-full.txt).
+This file is for AI coding agents. Read the rules below before writing or reviewing code that uses Mauve.Storage. The linked pages describe the same version as this file. A single-file version with full guides and an API summary is available as [llms-full.txt](https://mauve.github.io/Mauve.Storage/0.1.0/llms-full.txt).
 
 ## Rules for correct usage
 
@@ -18,23 +18,23 @@ This file is for AI coding agents. Read the rules below before writing or review
 
 ## Docs
 
-- [README](https://mauve.github.io/Mauve.Storage/main/README.md): packages, installation and build.
-- [Features guide](https://mauve.github.io/Mauve.Storage/main/FEATURES.md): every capability with limits and status.
-- [Diagnostic codes](https://mauve.github.io/Mauve.Storage/main/docs/ERROR_CODES.md): every `MS-STORAGE-NNNN` code and operator action.
-- [Documentation site](https://mauve.github.io/Mauve.Storage/main/): rendered guides and API reference.
+- [README](https://mauve.github.io/Mauve.Storage/0.1.0/README.md): packages, installation and build.
+- [Features guide](https://mauve.github.io/Mauve.Storage/0.1.0/FEATURES.md): every capability with limits and status.
+- [Diagnostic codes](https://mauve.github.io/Mauve.Storage/0.1.0/docs/ERROR_CODES.md): every `MS-STORAGE-NNNN` code and operator action.
+- [Documentation site](https://mauve.github.io/Mauve.Storage/0.1.0/): rendered guides and API reference.
 
 ## API reference
 
-- [Mauve.Storage](https://mauve.github.io/Mauve.Storage/main/api/Mauve.Storage.html): `StorageStore`, `BlobStore`, `ReferenceStore`, snapshots and mount plans.
+- [Mauve.Storage](https://mauve.github.io/Mauve.Storage/0.1.0/api/Mauve.Storage.html): `StorageStore`, `BlobStore`, `ReferenceStore`, snapshots and mount plans.
 
 ## Optional
 
-- [Changelog](https://mauve.github.io/Mauve.Storage/main/CHANGELOG.md)
+- [Changelog](https://mauve.github.io/Mauve.Storage/0.1.0/CHANGELOG.md)
 - [Source repository](https://github.com/mauve/Mauve.Storage)
 
 # Full documentation
 
-The sections below contain the guides, example READMEs, complete example sources and a public API summary for Mauve.Storage main. Links point to https://mauve.github.io/Mauve.Storage/main/.
+The sections below contain the guides, example READMEs, complete example sources and a public API summary for Mauve.Storage 0.1.0. Links point to https://mauve.github.io/Mauve.Storage/0.1.0/.
 
 ---
 
@@ -50,10 +50,10 @@ can be committed back into layers and OCI layer blobs. It needs no container
 engine.
 
 - Documentation: <https://mauve.github.io/Mauve.Storage/latest/>
-- Feature overview: [FEATURES.md](https://mauve.github.io/Mauve.Storage/main/FEATURES.md)
-- Changelog: [CHANGELOG.md](https://mauve.github.io/Mauve.Storage/main/CHANGELOG.md)
-- Diagnostic codes: [docs/ERROR_CODES.md](https://mauve.github.io/Mauve.Storage/main/docs/ERROR_CODES.md)
-- Requirements: [FEAT-21](https://github.com/mauve/Mauve.Storage/blob/c01bfb11abcd62f7bded27ed5b79dec101b77262/docs/Requirements/FEAT-21-Mauve-Storage.md)
+- Feature overview: [FEATURES.md](https://mauve.github.io/Mauve.Storage/0.1.0/FEATURES.md)
+- Changelog: [CHANGELOG.md](https://mauve.github.io/Mauve.Storage/0.1.0/CHANGELOG.md)
+- Diagnostic codes: [docs/ERROR_CODES.md](https://mauve.github.io/Mauve.Storage/0.1.0/docs/ERROR_CODES.md)
+- Requirements: [FEAT-21](https://github.com/mauve/Mauve.Storage/blob/v0.1.0/docs/Requirements/FEAT-21-Mauve-Storage.md)
 
 ## Packages
 
@@ -72,7 +72,7 @@ dotnet add package Mauve.Storage.Overlay
 
 Mauve.Storage targets .NET 10 on Linux. It depends on the BCL,
 `Microsoft.Extensions.Logging.Abstractions`, [`Mauve.Sandbox`](https://github.com/mauve/Mauve.Sandbox)
-and a pinned, statically linked libzstd. The [package README](https://github.com/mauve/Mauve.Storage/blob/c01bfb11abcd62f7bded27ed5b79dec101b77262/src/Mauve.Storage/README.md)
+and a pinned, statically linked libzstd. The [package README](https://github.com/mauve/Mauve.Storage/blob/v0.1.0/src/Mauve.Storage/README.md)
 has concepts, examples, unpack policies and rootless setup.
 
 ## Build and test
@@ -87,13 +87,13 @@ dotnet test Mauve.Storage.slnx -c Release --no-build
 
 Overlay, btrfs, XFS, rootless and privileged lanes are environment-gated and
 reported as skipped when unavailable; see
-[docs/validation-targets.md](https://github.com/mauve/Mauve.Storage/blob/c01bfb11abcd62f7bded27ed5b79dec101b77262/docs/validation-targets.md) and
-[docs/validation-gaps.md](https://github.com/mauve/Mauve.Storage/blob/c01bfb11abcd62f7bded27ed5b79dec101b77262/docs/validation-gaps.md). Contributions: see
-[CONTRIBUTING.md](https://github.com/mauve/Mauve.Storage/blob/c01bfb11abcd62f7bded27ed5b79dec101b77262/CONTRIBUTING.md). Releases: see [docs/RELEASING.md](https://github.com/mauve/Mauve.Storage/blob/c01bfb11abcd62f7bded27ed5b79dec101b77262/docs/RELEASING.md).
+[docs/validation-targets.md](https://github.com/mauve/Mauve.Storage/blob/v0.1.0/docs/validation-targets.md) and
+[docs/validation-gaps.md](https://github.com/mauve/Mauve.Storage/blob/v0.1.0/docs/validation-gaps.md). Contributions: see
+[CONTRIBUTING.md](https://github.com/mauve/Mauve.Storage/blob/v0.1.0/CONTRIBUTING.md). Releases: see [docs/RELEASING.md](https://github.com/mauve/Mauve.Storage/blob/v0.1.0/docs/RELEASING.md).
 
 ## License
 
-MIT, see [LICENSE](https://github.com/mauve/Mauve.Storage/blob/c01bfb11abcd62f7bded27ed5b79dec101b77262/LICENSE).
+MIT, see [LICENSE](https://github.com/mauve/Mauve.Storage/blob/v0.1.0/LICENSE).
 
 ---
 
@@ -102,14 +102,14 @@ Source: FEATURES.md
 # Mauve.Storage features
 
 This guide is the feature overview for Mauve.Storage. Each section names the
-owning requirement in [FEAT-21](https://github.com/mauve/Mauve.Storage/blob/c01bfb11abcd62f7bded27ed5b79dec101b77262/docs/Requirements/FEAT-21-Mauve-Storage.md) and
+owning requirement in [FEAT-21](https://github.com/mauve/Mauve.Storage/blob/v0.1.0/docs/Requirements/FEAT-21-Mauve-Storage.md) and
 its evidence status. **IMPLEMENTED** items are covered by portable tests;
 **PROTECTED/ENVIRONMENT-GATED** items are evidence only where the named lane
 ran (overlayfs, btrfs, XFS, rootless or privileged); **PLANNED** items do not
 exist yet. Per-requirement evidence is in
-[docs/validation-gaps.md](https://github.com/mauve/Mauve.Storage/blob/c01bfb11abcd62f7bded27ed5b79dec101b77262/docs/validation-gaps.md). Installation is described
-in the [README](https://mauve.github.io/Mauve.Storage/main/index.md#packages); diagnostics are in
-[ERROR_CODES.md](https://mauve.github.io/Mauve.Storage/main/docs/ERROR_CODES.md).
+[docs/validation-gaps.md](https://github.com/mauve/Mauve.Storage/blob/v0.1.0/docs/validation-gaps.md). Installation is described
+in the [README](https://mauve.github.io/Mauve.Storage/0.1.0/index.md#packages); diagnostics are in
+[ERROR_CODES.md](https://mauve.github.io/Mauve.Storage/0.1.0/docs/ERROR_CODES.md).
 
 ## Store verified content
 
@@ -177,7 +177,7 @@ FEAT-21-031 to FEAT-21-034). **IMPLEMENTED.**
   `MauveZstdStaticLibrary`.
 - Delta-tree entry handles are not supported.
 - Shipping libzstd inside the NuGet packages for consumer Native AOT publishes
-  is **PLANNED**; see [docs/RELEASING.md](https://github.com/mauve/Mauve.Storage/blob/c01bfb11abcd62f7bded27ed5b79dec101b77262/docs/RELEASING.md).
+  is **PLANNED**; see [docs/RELEASING.md](https://github.com/mauve/Mauve.Storage/blob/v0.1.0/docs/RELEASING.md).
 
 ---
 
@@ -256,7 +256,7 @@ Each example has an equivalent Declarative (generated) and Manual (explicit mode
 
 # Public API summary
 
-Generated from the Mauve.Storage assemblies. Full API pages: https://mauve.github.io/Mauve.Storage/main/api/
+Generated from the Mauve.Storage assemblies. Full API pages: https://mauve.github.io/Mauve.Storage/0.1.0/api/
 
 ## Class ActiveSnapshot
 

@@ -2,7 +2,7 @@
 
 > Mauve.Storage is a NativeAOT-compatible Linux storage library for .NET 10. It stores OCI image content: digest-verified blobs, shared read-only layer snapshots, and writable container root filesystems on overlayfs, btrfs or reflink file systems, with commit, diff export, references, leases and garbage collection.
 
-This file is for AI coding agents. Read the rules below before writing or reviewing code that uses Mauve.Storage. The linked pages describe the same version as this file. A single-file version with full guides and an API summary is available as [llms-full.txt](https://mauve.github.io/Mauve.Storage/main/llms-full.txt).
+This file is for AI coding agents. Read the rules below before writing or reviewing code that uses Mauve.Storage. The linked pages describe the same version as this file. A single-file version with full guides and an API summary is available as [llms-full.txt](https://mauve.github.io/Mauve.Storage/0.1.0/llms-full.txt).
 
 ## Rules for correct usage
 
@@ -18,16 +18,16 @@ This file is for AI coding agents. Read the rules below before writing or review
 
 ## Docs
 
-- [README](https://mauve.github.io/Mauve.Storage/main/README.md): packages, installation and build.
-- [Features guide](https://mauve.github.io/Mauve.Storage/main/FEATURES.md): every capability with limits and status.
-- [Diagnostic codes](https://mauve.github.io/Mauve.Storage/main/docs/ERROR_CODES.md): every `MS-STORAGE-NNNN` code and operator action.
-- [Documentation site](https://mauve.github.io/Mauve.Storage/main/): rendered guides and API reference.
+- [README](https://mauve.github.io/Mauve.Storage/0.1.0/README.md): packages, installation and build.
+- [Features guide](https://mauve.github.io/Mauve.Storage/0.1.0/FEATURES.md): every capability with limits and status.
+- [Diagnostic codes](https://mauve.github.io/Mauve.Storage/0.1.0/docs/ERROR_CODES.md): every `MS-STORAGE-NNNN` code and operator action.
+- [Documentation site](https://mauve.github.io/Mauve.Storage/0.1.0/): rendered guides and API reference.
 
 ## API reference
 
-- [Mauve.Storage](https://mauve.github.io/Mauve.Storage/main/api/Mauve.Storage.html): `StorageStore`, `BlobStore`, `ReferenceStore`, snapshots and mount plans.
+- [Mauve.Storage](https://mauve.github.io/Mauve.Storage/0.1.0/api/Mauve.Storage.html): `StorageStore`, `BlobStore`, `ReferenceStore`, snapshots and mount plans.
 
 ## Optional
 
-- [Changelog](https://mauve.github.io/Mauve.Storage/main/CHANGELOG.md)
+- [Changelog](https://mauve.github.io/Mauve.Storage/0.1.0/CHANGELOG.md)
 - [Source repository](https://github.com/mauve/Mauve.Storage)
