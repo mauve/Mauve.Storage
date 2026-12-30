@@ -9,8 +9,8 @@ The workflows do not provision these.
 - On nuget.org, the owner account can create the five package IDs and a NuGet
   Trusted Publishing policy exists for this repository, workflow `release.yml`,
   environment `nuget-staging`, limited to staging. No long-lived API key is used.
-- The `nuget-staging` GitHub environment requires maintainer review and is
-  restricted to `v*` tags; tag creation is protected.
+- The `nuget-staging` GitHub environment is restricted to `v*` tags; tag
+  creation is protected.
 - GitHub Pages serves the `gh-pages` branch.
 
 ## Prepare
