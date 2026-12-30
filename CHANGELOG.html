@@ -43,7 +43,7 @@
         document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
       </script>
 
-  <link rel="canonical" href="https://mauve.github.io/Mauve.Storage/0.1.0/CHANGELOG.html">
+  <link rel="canonical" href="https://mauve.github.io/Mauve.Storage/0.2.0/CHANGELOG.html">
 </head>
 
   <body class="tex2jax_ignore" data-layout="" data-yaml-mime="">
@@ -84,6 +84,17 @@
 based on <a href="https://keepachangelog.com/en/1.1.0/">Keep a Changelog</a>, and
 versions follow <a href="https://semver.org/">Semantic Versioning</a>.</p>
 <h2 id="unreleased">[Unreleased]</h2>
+<h2 id="020---2026-12-17">[0.2.0] - 2026-12-17</h2>
+<h3 id="changed">Changed</h3>
+<ul>
+<li>Ported tests to MTP/MSTest; releases are published as GitHub releases and
+documentation builds are dispatched on release.</li>
+</ul>
+<h3 id="fixed">Fixed</h3>
+<ul>
+<li>Overlay-dependent tests are skipped when the host kernel lacks overlayfs or
+<code>/proc/filesystems</code> is unreadable, before any owned directories are created.</li>
+</ul>
 <h2 id="010---2026-12-17">[0.1.0] - 2026-12-17</h2>
 <h3 id="added">Added</h3>
 <ul>

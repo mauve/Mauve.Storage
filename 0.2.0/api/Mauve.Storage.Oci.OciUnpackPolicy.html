@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Class OciUnpackPolicy | Mauve.Storage </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Class OciUnpackPolicy | Mauve.Storage ">
+      
+      <meta name="description" content="How an OCI layer tar stream is applied to a snapshot.">
+      <link rel="icon" href="../favicon.ico">
+      <link rel="stylesheet" href="../public/docfx.min.css">
+      <link rel="stylesheet" href="../public/main.css">
+      <meta name="docfx:navrel" content="../toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="../">
+      
+      
+      
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="ManagedReference">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../index.html">
+            <img id="logo" class="svg" src="../logo.svg" alt="Mauve.Storage">
+            Mauve.Storage
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="Mauve.Storage.Oci.OciUnpackPolicy">
+
+
+
+  <h1 id="Mauve_Storage_Oci_OciUnpackPolicy" data-uid="Mauve.Storage.Oci.OciUnpackPolicy" class="text-break">
+    <span dir="auto">Class OciUnpackPolicy</span>
+  
+  </h1>
+
+  <div class="facts text-secondary">
+    <dl><dt>Namespace</dt><dd><span class="xref">Mauve</span>.<a class="xref" href="Mauve.Storage.html">Storage</a>.<a class="xref" href="Mauve.Storage.Oci.html">Oci</a></dd></dl>
+  <dl><dt>Assembly</dt><dd>Mauve.Storage.Oci.dll</dd></dl>
+  </div>
+
+  <div class="markdown summary"><p>How an OCI layer tar stream is applied to a snapshot.</p>
+</div>
+  <div class="markdown conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public sealed record OciUnpackPolicy : IEquatable&lt;OciUnpackPolicy&gt;</code></pre>
+  </div>
+
+
+
+
+  <dl class="typelist inheritance">
+    <dt>Inheritance</dt>
+    <dd>
+      <div><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object">object</a></div>
+      <div><span class="xref">OciUnpackPolicy</span></div>
+    </dd>
+  </dl>
+
+  <dl class="typelist implements">
+    <dt>Implements</dt>
+    <dd>
+      <div><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.iequatable-1">IEquatable</a>&lt;<a class="xref" href="Mauve.Storage.Oci.OciUnpackPolicy.html">OciUnpackPolicy</a>&gt;</div>
+    </dd>
+  </dl>
+
+
+  <dl class="typelist inheritedMembers">
+    <dt>Inherited Members</dt>
+    <dd>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.gettype">object.GetType()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.equals#system-object-equals(system-object-system-object)">object.Equals(object, object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.referenceequals">object.ReferenceEquals(object, object)</a>
+    </div>
+  </dd></dl>
+
+
+
+
+
+
+  <h2 class="section" id="constructors">Constructors
+</h2>
+
+
+  <a id="Mauve_Storage_Oci_OciUnpackPolicy__ctor_" data-uid="Mauve.Storage.Oci.OciUnpackPolicy.#ctor*" data-overload></a>
+
+  <h3 id="Mauve_Storage_Oci_OciUnpackPolicy__ctor" data-uid="Mauve.Storage.Oci.OciUnpackPolicy.#ctor">
+    <span dir="auto">OciUnpackPolicy()</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public OciUnpackPolicy()</code></pre>
+  </div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+  <h2 class="section" id="properties">Properties
+</h2>
+
+
+  <a id="Mauve_Storage_Oci_OciUnpackPolicy_AllowDeviceNodes_" data-uid="Mauve.Storage.Oci.OciUnpackPolicy.AllowDeviceNodes*" data-overload></a>
+
+  <h3 id="Mauve_Storage_Oci_OciUnpackPolicy_AllowDeviceNodes" data-uid="Mauve.Storage.Oci.OciUnpackPolicy.AllowDeviceNodes">
+    <span dir="auto">AllowDeviceNodes</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Allow character and block devices; otherwise they are rejected (<code>MS-STORAGE-0007</code>).</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public bool AllowDeviceNodes { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Mauve_Storage_Oci_OciUnpackPolicy_AllowedExtendedAttributes_" data-uid="Mauve.Storage.Oci.OciUnpackPolicy.AllowedExtendedAttributes*" data-overload></a>
+
+  <h3 id="Mauve_Storage_Oci_OciUnpackPolicy_AllowedExtendedAttributes" data-uid="Mauve.Storage.Oci.OciUnpackPolicy.AllowedExtendedAttributes">
+    <span dir="auto">AllowedExtendedAttributes</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Allowed extended attribute names; an entry ending in <code>.</code> is a prefix. <code><em>.overlay.</em></code> is never allowed.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public IReadOnlyList&lt;string&gt; AllowedExtendedAttributes { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.collections.generic.ireadonlylist-1">IReadOnlyList</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a>&gt;</dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Mauve_Storage_Oci_OciUnpackPolicy_AllowFifos_" data-uid="Mauve.Storage.Oci.OciUnpackPolicy.AllowFifos*" data-overload></a>
+
+  <h3 id="Mauve_Storage_Oci_OciUnpackPolicy_AllowFifos" data-uid="Mauve.Storage.Oci.OciUnpackPolicy.AllowFifos">
+    <span dir="auto">AllowFifos</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Allow named pipes; otherwise they are rejected (<code>MS-STORAGE-0007</code>).</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public bool AllowFifos { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Mauve_Storage_Oci_OciUnpackPolicy_DropDisallowedExtendedAttributes_" data-uid="Mauve.Storage.Oci.OciUnpackPolicy.DropDisallowedExtendedAttributes*" data-overload></a>
+
+  <h3 id="Mauve_Storage_Oci_OciUnpackPolicy_DropDisallowedExtendedAttributes" data-uid="Mauve.Storage.Oci.OciUnpackPolicy.DropDisallowedExtendedAttributes">
+    <span dir="auto">DropDisallowedExtendedAttributes</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Drop (and log <code>MS-STORAGE-0012</code>) rather than reject disallowed extended attributes.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public bool DropDisallowedExtendedAttributes { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Mauve_Storage_Oci_OciUnpackPolicy_ForceOwnerAccess_" data-uid="Mauve.Storage.Oci.OciUnpackPolicy.ForceOwnerAccess*" data-overload></a>
+
+  <h3 id="Mauve_Storage_Oci_OciUnpackPolicy_ForceOwnerAccess" data-uid="Mauve.Storage.Oci.OciUnpackPolicy.ForceOwnerAccess">
+    <span dir="auto">ForceOwnerAccess</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Force owner read/write on files and read/write/search on directories.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public bool ForceOwnerAccess { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Mauve_Storage_Oci_OciUnpackPolicy_FullOci_" data-uid="Mauve.Storage.Oci.OciUnpackPolicy.FullOci*" data-overload></a>
+
+  <h3 id="Mauve_Storage_Oci_OciUnpackPolicy_FullOci" data-uid="Mauve.Storage.Oci.OciUnpackPolicy.FullOci">
+    <span dir="auto">FullOci</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Full OCI fidelity (the default): ownership, set-ID bits, devices, FIFOs, <code>security.capability</code>
+and <code>user.*</code> attributes, verbatim symbolic links, and in-root parent link resolution.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static OciUnpackPolicy FullOci { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Storage.Oci.OciUnpackPolicy.html">OciUnpackPolicy</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Mauve_Storage_Oci_OciUnpackPolicy_FullOciRootless_" data-uid="Mauve.Storage.Oci.OciUnpackPolicy.FullOciRootless*" data-overload></a>
+
+  <h3 id="Mauve_Storage_Oci_OciUnpackPolicy_FullOciRootless" data-uid="Mauve.Storage.Oci.OciUnpackPolicy.FullOciRootless">
+    <span dir="auto">FullOciRootless</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p><a class="xref" href="Mauve.Storage.Oci.OciUnpackPolicy.html#Mauve_Storage_Oci_OciUnpackPolicy_FullOci">FullOci</a> for rootless stores: ownership is squashed and device nodes are rejected.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static OciUnpackPolicy FullOciRootless { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Storage.Oci.OciUnpackPolicy.html">OciUnpackPolicy</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Mauve_Storage_Oci_OciUnpackPolicy_HardLinksToRegularFilesOnly_" data-uid="Mauve.Storage.Oci.OciUnpackPolicy.HardLinksToRegularFilesOnly*" data-overload></a>
+
+  <h3 id="Mauve_Storage_Oci_OciUnpackPolicy_HardLinksToRegularFilesOnly" data-uid="Mauve.Storage.Oci.OciUnpackPolicy.HardLinksToRegularFilesOnly">
+    <span dir="auto">HardLinksToRegularFilesOnly</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Reject hard links whose target is not an existing regular file.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public bool HardLinksToRegularFilesOnly { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Mauve_Storage_Oci_OciUnpackPolicy_IdShift_" data-uid="Mauve.Storage.Oci.OciUnpackPolicy.IdShift*" data-overload></a>
+
+  <h3 id="Mauve_Storage_Oci_OciUnpackPolicy_IdShift" data-uid="Mauve.Storage.Oci.OciUnpackPolicy.IdShift">
+    <span dir="auto">IdShift</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>An optional ID shift applied with <a class="xref" href="Mauve.Storage.OwnershipMode.html#Mauve_Storage_OwnershipMode_Preserve">Preserve</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public OciIdShift? IdShift { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Storage.Oci.OciIdShift.html">OciIdShift</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Mauve_Storage_Oci_OciUnpackPolicy_Limits_" data-uid="Mauve.Storage.Oci.OciUnpackPolicy.Limits*" data-overload></a>
+
+  <h3 id="Mauve_Storage_Oci_OciUnpackPolicy_Limits" data-uid="Mauve.Storage.Oci.OciUnpackPolicy.Limits">
+    <span dir="auto">Limits</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Resource limits. Defaults to <a class="xref" href="Mauve.Storage.Oci.OciLayerLimits.html#Mauve_Storage_Oci_OciLayerLimits_Default">Default</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public OciLayerLimits Limits { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Storage.Oci.OciLayerLimits.html">OciLayerLimits</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Mauve_Storage_Oci_OciUnpackPolicy_ModeMask_" data-uid="Mauve.Storage.Oci.OciUnpackPolicy.ModeMask*" data-overload></a>
+
+  <h3 id="Mauve_Storage_Oci_OciUnpackPolicy_ModeMask" data-uid="Mauve.Storage.Oci.OciUnpackPolicy.ModeMask">
+    <span dir="auto">ModeMask</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Permission bits kept from the tar header (<code>07777</code> keeps everything including set-ID and sticky).</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public uint ModeMask { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.uint32">uint</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Mauve_Storage_Oci_OciUnpackPolicy_Ownership_" data-uid="Mauve.Storage.Oci.OciUnpackPolicy.Ownership*" data-overload></a>
+
+  <h3 id="Mauve_Storage_Oci_OciUnpackPolicy_Ownership" data-uid="Mauve.Storage.Oci.OciUnpackPolicy.Ownership">
+    <span dir="auto">Ownership</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Ownership handling. Single-ID rootless stores require <a class="xref" href="Mauve.Storage.OwnershipMode.html#Mauve_Storage_OwnershipMode_Squash">Squash</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public OwnershipMode Ownership { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Storage.OwnershipMode.html">OwnershipMode</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Mauve_Storage_Oci_OciUnpackPolicy_ParentSymlinks_" data-uid="Mauve.Storage.Oci.OciUnpackPolicy.ParentSymlinks*" data-overload></a>
+
+  <h3 id="Mauve_Storage_Oci_OciUnpackPolicy_ParentSymlinks" data-uid="Mauve.Storage.Oci.OciUnpackPolicy.ParentSymlinks">
+    <span dir="auto">ParentSymlinks</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Parent symbolic link handling. Defaults to <a class="xref" href="Mauve.Storage.ParentSymlinkPolicy.html#Mauve_Storage_ParentSymlinkPolicy_ResolveInRoot">ResolveInRoot</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public ParentSymlinkPolicy ParentSymlinks { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Storage.ParentSymlinkPolicy.html">ParentSymlinkPolicy</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Mauve_Storage_Oci_OciUnpackPolicy_RejectUnsafeNames_" data-uid="Mauve.Storage.Oci.OciUnpackPolicy.RejectUnsafeNames*" data-overload></a>
+
+  <h3 id="Mauve_Storage_Oci_OciUnpackPolicy_RejectUnsafeNames" data-uid="Mauve.Storage.Oci.OciUnpackPolicy.RejectUnsafeNames">
+    <span dir="auto">RejectUnsafeNames</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Reject names that are absolute or contain <code>:</code> or <code>&lt;/code&gt;; otherwise a leading <code>/</code> is stripped.</code></p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public bool RejectUnsafeNames { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Mauve_Storage_Oci_OciUnpackPolicy_Strict_" data-uid="Mauve.Storage.Oci.OciUnpackPolicy.Strict*" data-overload></a>
+
+  <h3 id="Mauve_Storage_Oci_OciUnpackPolicy_Strict" data-uid="Mauve.Storage.Oci.OciUnpackPolicy.Strict">
+    <span dir="auto">Strict</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>A conservative profile for untrusted images: squashed ownership, no group/other write or set-ID
+bits, forced owner access, no devices or FIFOs, extended attributes dropped, <code>:</code> and <code>&lt;/code&gt;
+rejected in names, contained symbolic links, rejected parent links, and hard links only to regular files.</code></p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static OciUnpackPolicy Strict { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Storage.Oci.OciUnpackPolicy.html">OciUnpackPolicy</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Mauve_Storage_Oci_OciUnpackPolicy_Symlinks_" data-uid="Mauve.Storage.Oci.OciUnpackPolicy.Symlinks*" data-overload></a>
+
+  <h3 id="Mauve_Storage_Oci_OciUnpackPolicy_Symlinks" data-uid="Mauve.Storage.Oci.OciUnpackPolicy.Symlinks">
+    <span dir="auto">Symlinks</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Symbolic link target handling. Defaults to <a class="xref" href="Mauve.Storage.Oci.OciSymlinkPolicy.html#Mauve_Storage_Oci_OciSymlinkPolicy_Verbatim">Verbatim</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public OciSymlinkPolicy Symlinks { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Storage.Oci.OciSymlinkPolicy.html">OciSymlinkPolicy</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <h2 class="section" id="methods">Methods
+</h2>
+
+
+  <a id="Mauve_Storage_Oci_OciUnpackPolicy_Equals_" data-uid="Mauve.Storage.Oci.OciUnpackPolicy.Equals*" data-overload></a>
+
+  <h3 id="Mauve_Storage_Oci_OciUnpackPolicy_Equals_Mauve_Storage_Oci_OciUnpackPolicy_" data-uid="Mauve.Storage.Oci.OciUnpackPolicy.Equals(Mauve.Storage.Oci.OciUnpackPolicy)">
+    <span dir="auto">Equals(OciUnpackPolicy?)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public bool Equals(OciUnpackPolicy? other)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>other</code> <a class="xref" href="Mauve.Storage.Oci.OciUnpackPolicy.html">OciUnpackPolicy</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Storage_Oci_OciUnpackPolicy_Equals_" data-uid="Mauve.Storage.Oci.OciUnpackPolicy.Equals*" data-overload></a>
+
+  <h3 id="Mauve_Storage_Oci_OciUnpackPolicy_Equals_System_Object_" data-uid="Mauve.Storage.Oci.OciUnpackPolicy.Equals(System.Object)">
+    <span dir="auto">Equals(object?)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public override bool Equals(object? obj)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>obj</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object">object</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Storage_Oci_OciUnpackPolicy_GetHashCode_" data-uid="Mauve.Storage.Oci.OciUnpackPolicy.GetHashCode*" data-overload></a>
+
+  <h3 id="Mauve_Storage_Oci_OciUnpackPolicy_GetHashCode" data-uid="Mauve.Storage.Oci.OciUnpackPolicy.GetHashCode">
+    <span dir="auto">GetHashCode()</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public override int GetHashCode()</code></pre>
+  </div>
+
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Storage_Oci_OciUnpackPolicy_ToString_" data-uid="Mauve.Storage.Oci.OciUnpackPolicy.ToString*" data-overload></a>
+
+  <h3 id="Mauve_Storage_Oci_OciUnpackPolicy_ToString" data-uid="Mauve.Storage.Oci.OciUnpackPolicy.ToString">
+    <span dir="auto">ToString()</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public override string ToString()</code></pre>
+  </div>
+
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <h2 class="section" id="operators">Operators
+</h2>
+
+
+  <a id="Mauve_Storage_Oci_OciUnpackPolicy_op_Equality_" data-uid="Mauve.Storage.Oci.OciUnpackPolicy.op_Equality*" data-overload></a>
+
+  <h3 id="Mauve_Storage_Oci_OciUnpackPolicy_op_Equality_Mauve_Storage_Oci_OciUnpackPolicy_Mauve_Storage_Oci_OciUnpackPolicy_" data-uid="Mauve.Storage.Oci.OciUnpackPolicy.op_Equality(Mauve.Storage.Oci.OciUnpackPolicy,Mauve.Storage.Oci.OciUnpackPolicy)">
+    <span dir="auto">operator ==(OciUnpackPolicy?, OciUnpackPolicy?)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static bool operator ==(OciUnpackPolicy? left, OciUnpackPolicy? right)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>left</code> <a class="xref" href="Mauve.Storage.Oci.OciUnpackPolicy.html">OciUnpackPolicy</a></dt>
+    <dd></dd>
+    <dt><code>right</code> <a class="xref" href="Mauve.Storage.Oci.OciUnpackPolicy.html">OciUnpackPolicy</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Storage_Oci_OciUnpackPolicy_op_Inequality_" data-uid="Mauve.Storage.Oci.OciUnpackPolicy.op_Inequality*" data-overload></a>
+
+  <h3 id="Mauve_Storage_Oci_OciUnpackPolicy_op_Inequality_Mauve_Storage_Oci_OciUnpackPolicy_Mauve_Storage_Oci_OciUnpackPolicy_" data-uid="Mauve.Storage.Oci.OciUnpackPolicy.op_Inequality(Mauve.Storage.Oci.OciUnpackPolicy,Mauve.Storage.Oci.OciUnpackPolicy)">
+    <span dir="auto">operator !=(OciUnpackPolicy?, OciUnpackPolicy?)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static bool operator !=(OciUnpackPolicy? left, OciUnpackPolicy? right)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>left</code> <a class="xref" href="Mauve.Storage.Oci.OciUnpackPolicy.html">OciUnpackPolicy</a></dt>
+    <dd></dd>
+    <dt><code>right</code> <a class="xref" href="Mauve.Storage.Oci.OciUnpackPolicy.html">OciUnpackPolicy</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+
+</article>
+
+
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          Mauve.Storage documentation
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

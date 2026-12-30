@@ -1,9 +1,10 @@
 {
   "folder": "main",
   "version": "main",
-  "latest": "0.1.0",
+  "latest": "0.2.0",
   "versions": [
     "main",
+    "0.2.0",
     "0.1.0"
   ]
 }
