@@ -154,25 +154,25 @@
       "mauve.storage.btrfs": {
         "type": "Project",
         "dependencies": {
-          "Mauve.Storage": "[0.1.0, )"
+          "Mauve.Storage": "[0.2.0, )"
         }
       },
       "mauve.storage.oci": {
         "type": "Project",
         "dependencies": {
-          "Mauve.Storage": "[0.1.0, )"
+          "Mauve.Storage": "[0.2.0, )"
         }
       },
       "mauve.storage.overlay": {
         "type": "Project",
         "dependencies": {
-          "Mauve.Storage": "[0.1.0, )"
+          "Mauve.Storage": "[0.2.0, )"
         }
       },
       "mauve.storage.reflink": {
         "type": "Project",
         "dependencies": {
-          "Mauve.Storage": "[0.1.0, )"
+          "Mauve.Storage": "[0.2.0, )"
         }
       },
       "mauve.storage.testsupport": {

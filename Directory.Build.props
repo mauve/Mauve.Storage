@@ -16,7 +16,7 @@
     <NuGetAuditMode>all</NuGetAuditMode>
     <NuGetAuditLevel>moderate</NuGetAuditLevel>
     <Deterministic>true</Deterministic>
-    <VersionPrefix>0.1.0</VersionPrefix>
+    <VersionPrefix>0.2.0</VersionPrefix>
     <CheckForOverflowUnderflow>true</CheckForOverflowUnderflow>
     <EnableTrimAnalyzer Condition="'$(TargetFrameworkIdentifier)' == '.NETCoreApp'">true</EnableTrimAnalyzer>
     <EnableSingleFileAnalyzer Condition="'$(TargetFrameworkIdentifier)' == '.NETCoreApp'">true</EnableSingleFileAnalyzer>
